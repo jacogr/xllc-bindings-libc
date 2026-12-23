@@ -20,7 +20,7 @@ from this historical snapshot. Regular verification needs only the compiler exec
 
 | Original at 90db590 | Independent check |
 |---|---|
-| `tests/binding_tests.py` group `native_c_bindings` and its runner helpers | `make abi` runs [libc_tests.py](../tests/libc_tests.py) with explicit registration, source checks, C and LLVM ABI probes, host guards, negative cases and linked consumers. |
+| `tests/libc_tests.py` group `native_c_bindings` with SDK and ABI helpers from `tests/binding_tests.py` and report helpers from `tests/runner/operations.py` and `tests/runner_support.py` | `make abi` runs [libc_tests.py](../tests/libc_tests.py) with explicit registration, source checks, C and LLVM ABI probes, host guards, negative cases and linked consumers. |
 | `tests/native/c_bindings.xlls` and `tests/native/mach_time.xlls` | Both [fixtures](../tests/native) retain their original bytes. The Mach consumer runs on Darwin. |
 | `tests/bindings_audit.py` | `make test` runs all 22 cases, covering 12 type recovery checks, two callback suggestion checks and eight other suggestion checks. |
 | Compiler CI repeat audit | `make audit` compares two complete string.h reports on each host. |
