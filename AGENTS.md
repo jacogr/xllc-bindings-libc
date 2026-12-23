@@ -17,3 +17,9 @@ SPDX-License-Identifier: MIT OR Apache-2.0
   `; SPDX-License-Identifier: MIT OR Apache-2.0`, in that order.
 - Start other checked-in files with the same notices in their own comment syntax.
 - Keep a shebang on the first line when present. Preserve the archived license texts verbatim.
+
+## Catalogue verification
+
+- Keep the header reference and coverage records in sync with changes to the bindings.
+- Run `make test` with `XLLC` and `LLVM_BIN` set as described in the README. Check host-specific changes on the supported CI platforms.
+- Comment new or changed functions and branches. Keep suggestions separate from reviewed declarations.
