@@ -3,8 +3,8 @@
 
 &binding c <limits.h>
 
-; @skip CHAR_MIN — plain char is unsigned on Linux arm64 and signed on Linux x86-64
-; @skip CHAR_MAX — plain char is unsigned on Linux arm64 and signed on Linux x86-64
+; @skip CHAR_MIN — -fsigned-char and -funsigned-char override the target default
+; @skip CHAR_MAX — -fsigned-char and -funsigned-char override the target default
 &const CHAR_BIT = 8
 &const SCHAR_MIN = -128
 &const SCHAR_MAX = 127

@@ -33,23 +33,23 @@ ERROR_NUMBERS = """E2BIG EACCES EADDRINUSE EADDRNOTAVAIL EAFNOSUPPORT EAGAIN EAL
 # C11 gives float and double the same families of limits at different precisions.
 FLOAT_VALUES = {ctype: [prefix + suffix for suffix in ("MAX", "MIN", "TRUE_MIN", "EPSILON")]
 	for ctype, prefix in (("float", "FLT_"), ("double", "DBL_"))}
-FLOAT_INTEGERS = ["FLT_RADIX", "FLT_EVAL_METHOD"]
+FLOAT_INTEGERS = ["FLT_RADIX", "FLT_EVAL_METHOD", "DECIMAL_DIG"]
 FLOAT_INTEGERS.extend(prefix + suffix for prefix in ("FLT_", "DBL_", "LDBL_")
 	for suffix in ("MIN_EXP", "MAX_EXP", "MIN_10_EXP", "MAX_10_EXP", "HAS_SUBNORM"))
-FLOAT_INTEGERS.extend(prefix + suffix for prefix in ("FLT_", "DBL_")
+FLOAT_INTEGERS.extend(prefix + suffix for prefix in ("FLT_", "DBL_", "LDBL_")
 	for suffix in ("MANT_DIG", "DIG", "DECIMAL_DIG"))
 
 # POSIX flags shared by both OS selections. The values come from the host header.
 FCNTL_FLAGS = """F_DUPFD F_GETFD F_SETFD F_GETFL F_SETFL FD_CLOEXEC F_DUPFD_CLOEXEC
 	O_RDONLY O_WRONLY O_RDWR O_ACCMODE O_APPEND O_CLOEXEC O_CREAT O_DSYNC O_EXCL
-	O_NOCTTY O_NONBLOCK O_SYNC O_TRUNC
+	O_DIRECTORY O_NOFOLLOW O_NOCTTY O_NONBLOCK O_SYNC O_TRUNC
 	S_IRUSR S_IWUSR S_IXUSR S_IRWXU S_IRGRP S_IWGRP S_IXGRP S_IRWXG
 	S_IROTH S_IWOTH S_IXOTH S_IRWXO""".split()
 
 
 def fcntl_omissions(host):
-	"""Separate architecture-specific flags and the Darwin-only descriptor path command."""
-	return {"O_DIRECTORY", "O_NOFOLLOW"} | ({"F_GETPATH"} if host == "linux" else set())
+	"""Only Darwin provides the descriptor path command."""
+	return {"F_GETPATH"} if host == "linux" else set()
 
 
 # C11 promotes the narrow limits to int. Preserve distinct LP64 types at equal widths.
@@ -124,7 +124,7 @@ WIDE_STRINGS = """wcscpy wcsncpy wcscat wcsncat wcscmp wcscoll wcsncmp wcsxfrm
 	wmemchr wmemcmp wmemcpy wmemmove wmemset""".split()
 WIDE_NUMBERS = "wcstod wcstof wcstol wcstoll wcstoul wcstoull".split()
 WIDE_CONVERSIONS = "btowc wctob mbsinit mbrlen mbrtowc wcrtomb mbsrtowcs wcsrtombs".split()
-WIDE_MACROS = ["WCHAR_MIN", "WCHAR_MAX", "WEOF"]
+WIDE_MACROS = ["WEOF"]
 WIDE_DEFERRED = """wcstold wcsftime fwide fwprintf fwscanf swprintf swscanf vfwprintf vfwscanf
 	vswprintf vswscanf vwprintf vwscanf wprintf wscanf fgetwc fgetws fputwc fputws
 	getwc getwchar putwc putwchar ungetwc""".split()

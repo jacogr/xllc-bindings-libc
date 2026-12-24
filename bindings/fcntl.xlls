@@ -35,8 +35,6 @@ declare i32 @fcntl(i32, i32, ...)
 &const O_WRONLY = 1
 &const O_RDWR = 2
 &const O_ACCMODE = 3
-; @skip O_DIRECTORY — Linux arm64 and x86-64 use different flag bits
-; @skip O_NOFOLLOW — Linux arm64 and x86-64 use different flag bits
 
 &cfg(os = "darwin") {
 	; Darwin file status and descriptor flags.
@@ -45,6 +43,8 @@ declare i32 @fcntl(i32, i32, ...)
 	&const O_APPEND = 8
 	&const O_CLOEXEC = 16777216
 	&const O_CREAT = 512
+	&const O_DIRECTORY = 1048576
+	&const O_NOFOLLOW = 256
 	&const O_DSYNC = 4194304
 	&const O_EXCL = 2048
 	&const O_NOCTTY = 131072
@@ -64,5 +64,14 @@ declare i32 @fcntl(i32, i32, ...)
 	&const O_NONBLOCK = 2048
 	&const O_SYNC = 1052672
 	&const O_TRUNC = 512
+	; Linux assigns different directory and symlink bits on each architecture.
+	&cfg(arch = "aarch64") {
+		&const O_DIRECTORY = 16384
+		&const O_NOFOLLOW = 32768
+	}
+	&cfg(arch = "x86_64") {
+		&const O_DIRECTORY = 65536
+		&const O_NOFOLLOW = 131072
+	}
 	; @skip F_GETPATH — use /proc/self/fd for descriptor paths
 }

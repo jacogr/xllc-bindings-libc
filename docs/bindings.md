@@ -21,7 +21,7 @@ The [maintained disk bindings](../bindings) cover the compiler's libc and POSIX 
 | [pthread.h](../bindings/pthread.xlls) | pthread_create, pthread_join, pthread_detach, pthread_equal, pthread_self and reader-writer locks |
 | [locale.h](../bindings/locale.xlls) | setlocale, localeconv and the six C11 category constants |
 | [ctype.h](../bindings/ctype.xlls) | C11 narrow character predicates and case conversions |
-| [wchar.h](../bindings/wchar.xlls) | Wide strings, memory, numeric parsing and multibyte conversions |
+| [wchar.h](../bindings/wchar.xlls) | Wide character limits, strings, memory, numeric parsing and multibyte conversions |
 | [wctype.h](../bindings/wctype.xlls) | C11 wide character predicates, case conversions, named classes and transformations, plus `&WEOF` |
 | [stdlib.h](../bindings/stdlib.xlls) | malloc, calloc, realloc, aligned_alloc, free, exit, getenv, unsetenv, realpath, mkstemp, mkdtemp, atoi, atol, atoll, strtol, strtoll, strtoul, strtoull, atof, strtod, strtof |
 | [math.h](../bindings/math.xlls) | Scalar trigonometry, hyperbolic functions, powers, logarithms, scaling, rounding, remainders, error and gamma functions, minimum and maximum, fused multiply-add, decomposition and NaN construction |
@@ -38,7 +38,7 @@ The [maintained disk bindings](../bindings) cover the compiler's libc and POSIX 
 | [sys/wait.h](../bindings/sys/wait.xlls) | wait, waitpid, WNOHANG, WUNTRACED, WCONTINUED |
 | [sys/time.h](../bindings/sys/time.xlls) | gettimeofday, getitimer, setitimer, utimes and interval timer identifiers |
 | [time.h](../bindings/time.xlls) | clock, clock_gettime, clock_getres, timespec_get, clock identifiers, time, difftime, gmtime, localtime, gmtime_r, localtime_r, mktime, strftime |
-| [float.h](../bindings/float.xlls) | float and double limits, precision and exponent ranges |
+| [float.h](../bindings/float.xlls) | float and double limits, plus integer metadata for all three precisions |
 | [limits.h](../bindings/limits.xlls) | integer bounds, CHAR_BIT and MB_LEN_MAX |
 | [errno.h](../bindings/errno.xlls) | errno_location and shared error codes |
 | [mach-o/dyld.h](../bindings/mach-o/dyld.xlls) | _NSGetExecutablePath on Darwin |
@@ -158,6 +158,8 @@ path in `%path`, import `@open`, `&O_RDONLY` and `&O_CLOEXEC` from `<fcntl.h>`.
 %fd = call i32 (ptr, i32, ...) @open(ptr %path, i32 %flags)
 ```
 
+Add `&O_DIRECTORY` to require a directory and `&O_NOFOLLOW` to reject a
+symlink in the final path component. Import both from `<fcntl.h>`.
 Check for a negative result before using the descriptor. Close each successful
 open with `@close`. When using `&O_CREAT`, pass the mode as a third `i32`
 operand even on Darwin arm64, where C promotes the narrower `mode_t`.
@@ -212,13 +214,14 @@ Import floating bounds with `&import <float.h> { &FLT_MIN, &DBL_TRUE_MIN }`.
 Use `float` for `&FLT_MIN` and `double` for `&DBL_TRUE_MIN`. The `MIN` values
 are the smallest positive normal numbers. The `TRUE_MIN` values include
 subnormals. Use `i32` for precision, radix, exponent and subnormal metadata.
-For long double, only the exponent limits and `&LDBL_HAS_SUBNORM` are available.
+For long double, import integer metadata such as `&LDBL_MANT_DIG` and
+`&LDBL_DECIMAL_DIG`. The operand limits remain deferred.
 
 Import integer bounds with `&import <limits.h> { &INT_MIN, &ULLONG_MAX }`.
 Use `i32` for the promoted character, short and int limits and `i64` for long
 and long long. The operands are decimal constants. Choose signed or unsigned
 LLVM operations to match the value. Use explicit signed or unsigned character
-bounds since plain `char` varies by architecture.
+bounds since compiler options can override plain `char` signedness.
 
 Import error numbers such as `&EDOM`, `&ERANGE` and `&EILSEQ` from `<errno.h>`. Values follow the selected OS.
 
@@ -381,7 +384,8 @@ Use `@sem_getvalue` only for a snapshot. Darwin supports named handles only.
 ### Wide strings and conversion state
 
 Store wide strings as NUL-terminated `i32` code units. `@wcslen` excludes the
-terminator. Wide memory counts are in code units. The signedness of
+terminator. Import `&WCHAR_MIN` and `&WCHAR_MAX` from `<wchar.h>` as `i32`.
+Wide memory counts are in code units. The signedness of
 `wchar_t` varies by target, so use the native comparison functions when
 ordering wide characters. Search results and numeric end pointers borrow
 the input. Keep it alive while using them. `@wcstok` modifies its input

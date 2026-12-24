@@ -48,6 +48,38 @@ def simple_ir(node):
 	raise AssertionError(node)
 
 
+class TargetGuards(unittest.TestCase):
+	"""Keep catalogue omissions and exports scoped to the same target."""
+
+	def test_nested_profiles(self):
+		"""Retain original byte ranges only for the selected OS and architecture."""
+		source = b"""&cfg(os = "darwin") {
+; @skip apple
+}
+&cfg(os = "linux") {
+&cfg(arch = "aarch64") {
+&const ARM = 1
+}
+&cfg(arch = "x86_64") {
+; @skip intel
+}
+}
+"""
+		for profile, expected in [(("darwin", "aarch64"), b"; @skip apple"),
+				(("linux", "aarch64"), b"&const ARM = 1"), (("linux", "x86_64"), b"; @skip intel")]:
+			# Include the full active statement and exclude both inactive arms.
+			ranges = AUDIT["SOURCE"]["selected_ranges"](source, "example", profile)
+			self.assertEqual(b"".join(source[a:b] for a, b in ranges).strip(), expected)
+
+	def test_invalid_profile_and_selector(self):
+		"""Reject unknown profiles and values from the wrong selector."""
+		select = AUDIT["SOURCE"]["selected_ranges"]
+		with self.assertRaisesRegex(ValueError, "unsupported libc profile"):
+			list(select(b"", "example", ("darwin", "x86_64")))
+		with self.assertRaisesRegex(ValueError, "invalid include guard"):
+			list(select(b'&cfg(arch = "linux") {}', "example", ("linux", "aarch64")))
+
+
 class TypeRecovery(unittest.TestCase):
 	"""Check real compiler evidence alongside intentionally incomplete AST fragments."""
 
