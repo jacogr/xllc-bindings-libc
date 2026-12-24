@@ -36,8 +36,11 @@ From another project, pass the absolute path to this repository's `bindings` dir
 ## Verify the catalogue
 
 Run `make test` with Python 3, Make, the host C headers, Clang, llvm-nm and xllc.
-The [workflow](.github/workflows/ci.yml) builds a pinned compiler and runs the suite on
-Darwin arm64 and glibc Linux arm64 and x86-64. An existing executable suffices locally.
+The [workflow](.github/workflows/ci.yml) reads the [latest verified xllc version](https://github.com/jacogr/xllc/releases/download/nightly/version.txt)
+once per run. Darwin arm64 (LLVM 22) and glibc Linux arm64 and x86-64 (LLVM 21)
+verify the archive checksum and compiler version before testing this checkout.
+To reproduce a run, use the version logged by the selection job and the
+[matching release](https://github.com/jacogr/xllc/releases).
 
 Run `make abi` for native checks, `make audit` for two byte-identical string.h reports,
 `make suggest` to review [suggestions](docs/binding-suggestions.md) for this host,
