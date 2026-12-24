@@ -9,6 +9,7 @@ export XLLC LLVM_BIN CLANG
 
 # The audit commands share scratch objects, so run them in sequence even under -j.
 test: abi
+	python3 -B tests/routine.py
 	python3 -B tests/symbols.py
 	python3 -B tests/bindings_audit.py
 	$(MAKE) audit
