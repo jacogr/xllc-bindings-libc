@@ -18,7 +18,7 @@
 &import <strings.h> { @bcopy }
 &import <math.h> { @hypot, @sinf }
 &import <stdlib.h> { @aligned_alloc, @free, @atoi, @strtol, @strtod }
-&import <fcntl.h> { @open, &O_RDONLY, &O_WRONLY, &O_CREAT, &O_EXCL, &O_CLOEXEC, &S_IRUSR, &S_IWUSR }
+&import <fcntl.h> { @open, &O_RDONLY, &O_DIRECTORY, &O_NOFOLLOW, &O_WRONLY, &O_CREAT, &O_EXCL, &O_CLOEXEC, &S_IRUSR, &S_IWUSR }
 &import <unistd.h> { @read, @write, @dup, @close, @lseek }
 &import <stdio.h> { @fileno, &SEEK_SET, @sscanf, @printf, @snprintf, @tmpfile, @fputc, @rewind, @fgetc, @fputs, @fgets, @fclose }
 &import <sys/time.h> { %Timeval, @gettimeofday }
@@ -408,4 +408,13 @@ define i32 @main(i32 %argc, ptr(ptr) %argv) {
 	&if icmp ne i32 %directoryClosed, 0 { &ret 54 }
 	call i32 (ptr, ...) @printf(ptr &z"%d\0A", i32 ~value)
 	&ret 0
+}
+
+; Compare the folded directory mask with Clang without opening a test path.
+define i32 @open_directory(ptr(&const i8) %path) {
+	%access = or i32 &O_RDONLY, &O_CLOEXEC
+	%directory = or i32 &O_DIRECTORY, &O_NOFOLLOW
+	%flags = or i32 %access, %directory
+	%fd = call i32 (ptr, i32, ...) @open(ptr %path, i32 %flags)
+	&ret %fd
 }

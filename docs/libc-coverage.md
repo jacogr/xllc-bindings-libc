@@ -249,7 +249,7 @@ values for ENOTSUP and EOPNOTSUPP. The two Linux targets agree. Platform-only
 extensions are outside this shared set. The errno macro still uses
 `@errno_location` for thread-local access.
 
-The native binding test checks both OS selections against the reviewed
+The native binding test checks all three target profiles against the reviewed
 public names in `tools/binding_abi.py`. It imports each number as an i32 and
 compiles C11 assertions against the host header for both value and int type.
 The same consumer must produce identical disk and embedded bitcode.
@@ -258,8 +258,8 @@ The same consumer must produce identical disk and embedded bitcode.
 
 The [limits.h binding](../bindings/limits.xlls) covers C11 integer limits
 except CHAR_MIN and CHAR_MAX. Darwin arm64 and glibc x86-64 use signed plain
-char, while glibc arm64 uses unsigned plain char. The shared binding defers
-both names until target selection can distinguish those Linux architectures.
+char, while glibc arm64 uses unsigned plain char. Both names stay deferred
+because `-fsigned-char` and `-funsigned-char` override these defaults.
 MB_LEN_MAX uses OS guards for Darwin (6) and glibc (16).
 
 The native C probe checks the promoted expression type and width, then widens
@@ -278,9 +278,10 @@ before comparing it with DBL_TRUE_MIN.
 
 Clang evaluates FLT_ROUNDS at runtime. A constant would freeze the rounding
 mode. Long double has 53 significand bits on Darwin arm64, 113 on glibc arm64
-and 64 on glibc x86-64. The binding defers DECIMAL_DIG, the long double
-precision macros and the long double operands until target selection can
-distinguish the [long double formats](https://github.com/jacogr/xllc/issues/589).
+and 64 on glibc x86-64. In the same order, LDBL_DIG is 15, 33 and 18.
+LDBL_DECIMAL_DIG and DECIMAL_DIG are both 17, 36 and 21 respectively.
+These integers describe each platform’s default ABI. The binding defers
+[long double operands](https://github.com/jacogr/xllc/issues/589).
 Both Linux profiles agree on the exponent limits, so existing OS guards
 suffice for those integers. All three profiles support subnormals.
 
@@ -305,11 +306,16 @@ underscore prefixes. Both glibc Linux architectures use the public names.
 The native integer probe enables POSIX.1-2008 on glibc to expose close-on-exec
 flags and compares each selected value with the host header.
 
-The access mode and close-on-exec combination was checked separately on
-Darwin arm64 and on glibc arm64 and x86-64. O_DIRECTORY and O_NOFOLLOW have
-different values on the two Linux architectures and are deferred in
-[#622](https://github.com/jacogr/xllc/issues/622). The Darwin-only F_GETPATH
-remains available under its original guard.
+The consumer combines O_RDONLY and O_CLOEXEC with O_DIRECTORY and
+O_NOFOLLOW. The test compares the folded open arguments with Clang's
+[native header values](https://github.com/jacogr/xllc/issues/622).
+F_GETPATH remains Darwin-only.
+
+| Profile | O_DIRECTORY | O_NOFOLLOW | Combined mask |
+|---|---:|---:|---:|
+| Darwin arm64 | 1048576 | 256 | 17826048 |
+| glibc Linux arm64 | 16384 | 32768 | 573440 |
+| glibc Linux x86-64 | 65536 | 131072 | 720896 |
 
 ### Creation modes
 
@@ -475,7 +481,7 @@ the 59 C11 functions. The bindings cover 21 string and memory operations,
 six numeric parsers and eight conversion functions. The 24 skips cover
 wide I/O, `wcsftime` and `wcstold`. The latter returns `double` on Darwin
 arm64, `fp128` on Linux arm64 and `x86_fp80` on Linux x86-64.
-The three macro skips are separate from the function count.
+The WEOF skip is separate from the function count. Import it from `<wctype.h>`.
 
 | Profile | wchar_t | mbstate_t size / alignment |
 |---|---|---|
@@ -484,8 +490,8 @@ The three macro skips are separate from the function count.
 | glibc Linux x86-64 | signed 32-bit | 8 / 4 |
 
 All three align wide characters to four bytes. Keep conversion state opaque.
-The signedness difference prevents choosing both wide limits with the
-current OS selection ([#622](https://github.com/jacogr/xllc/issues/622)).
+OS and architecture guards select WCHAR_MIN and WCHAR_MAX. The native
+integer probe checks their signedness, width and value.
 `make abi` checks symbols, signatures, pointer
 permissions and a one-byte conversion followed by a wide length query in
 the C locale.

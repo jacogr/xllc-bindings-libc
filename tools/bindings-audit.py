@@ -7,7 +7,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import platform
 import re
 import runpy
 import subprocess
@@ -210,8 +209,8 @@ def probe(clang, *, types=None, header_name="string.h", names=None):
 		# Missing probe metadata would make the results impossible to attribute.
 		raise ValueError("Clang did not report its include search paths and LLVM target")
 	triple = target[1]
-	arch = platform.machine().replace("aarch64", "arm64")
-	if triple.split("-")[0].replace("aarch64", "arm64") != arch:
+	_, arch = SOURCE["native_profile"]()
+	if triple.split("-")[0].replace("arm64", "aarch64") != arch:
 		# The binding selector follows the running host, never a cross target.
 		raise ValueError(f"Clang target {triple} differs from host {arch}")
 	if sys.platform == "darwin" and "apple-macos" in triple:
@@ -266,7 +265,7 @@ def binding(path, *, declarations=None):
 		raise ValueError("expected a standalone binding")
 	source = path.read_bytes()
 	exports, skips = {}, {}
-	for start, end in SOURCE["selected_ranges"](source, path, sys.platform):
+	for start, end in SOURCE["selected_ranges"](source, path, SOURCE["native_profile"]()):
 		# Inactive branches cannot contribute skip reasons or physical aliases.
 		for first, last in SOURCE["boundaries"](source, start, end, b"\n"):
 			# Use the validated catalogue mapping.
@@ -768,7 +767,7 @@ def audit(clang, path, *, suggest=False, header="string.h", sample=None):
 	bound, skipped, missing = {}, {}, []
 	stale = {name: skips[name] for name in skips.keys() - visible - set(names)}
 	if header == "wchar.h":
-		# The function inventory excludes the limit macros and shared WEOF sentinel.
+		# The shared WEOF sentinel remains in wctype.h.
 		for macro in ABI["WIDE_MACROS"]:
 			stale.pop(macro, None)
 	if header == "fcntl.h":

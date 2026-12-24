@@ -3,7 +3,9 @@
 
 """Read guarded catalogue and LLVM ranges. Adapted from xllc 90db590 bootstrap/xllc.py."""
 
+import platform
 import re
+import sys
 
 
 _atom = re.compile(rb""";[^\n]*|\n|(?:[@%]|&[sz]?)?"[^"]*"|'[^']*'|~\w+|[./]\w+|&[A-Z][\w.]*::\w+|[@%&]?[-\w.$]+|\S""")
@@ -13,7 +15,8 @@ _stem = rb'(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+'
 _header = re.compile(_stem + rb'\.h')
 _web_key = re.compile(_stem + rb'(?:\.h)?')
 _binding = re.compile(rb'&binding[ \t]+([-\w.$]+)[ \t]+<([^>\r\n]+)>(?=[ \t\r]*(?:;|\n|$))')
-_guard = re.compile(rb'&cfg[ \t]*\([ \t]*os[ \t]*=[ \t]*"(darwin|linux)"[ \t]*\)[ \t]*')
+PROFILES = (("darwin", "aarch64"), ("linux", "aarch64"), ("linux", "x86_64"))
+_guard = re.compile(rb'&cfg[ \t]*\([ \t]*(os|arch)[ \t]*=[ \t]*"(\w+)"[ \t]*\)[ \t]*')
 
 
 def units(source, start, end):
@@ -157,8 +160,21 @@ def export_name(source, first, last, path, exports):
 		raise ValueError(f"{path}: conflicting export for {public!r}")
 
 
-def selected_ranges(source, path, host, start=0, end=None, depth=0):
+def native_profile():
+	"""Map the running machine to the compiler's architecture spelling."""
+	machine = platform.machine()
+	profile = sys.platform, "aarch64" if machine == "arm64" else machine
+	if profile not in PROFILES:
+		# Never infer a different platform from an unsupported machine.
+		raise ValueError(f"unsupported libc host: {profile}")
+	return profile
+
+
+def selected_ranges(source, path, profile, start=0, end=None, depth=0):
 	"""Yield original module ranges, retaining active omission comments."""
+	if profile not in PROFILES:
+		# The catalogue covers only the three native SDK and glibc profiles.
+		raise ValueError(f"{path}: unsupported libc profile {profile}")
 	if end is None:
 		# The initial call covers the complete physical source.
 		end = len(source)
@@ -169,8 +185,13 @@ def selected_ranges(source, path, host, start=0, end=None, depth=0):
 			# Ordinary statements remain part of the current contiguous range.
 			continue
 		match = _guard.match(source, first.start, last.stop)
-		if not match or host not in ("darwin", "linux"):
-			# Only selectors in reachable ranges need a known OS.
+		if not match:
+			# Reject unsupported guard syntax in reachable ranges.
+			raise ValueError(f"{path}: invalid include guard at byte {first.start}")
+		index = 0 if match[1] == b"os" else 1
+		value = match[2].decode()
+		if not any(value == target[index] for target in PROFILES):
+			# A misspelling must not silently suppress a declaration or skip.
 			raise ValueError(f"{path}: invalid include guard at byte {first.start}")
 		if source.startswith(b"&include", match.end()):
 			# Preserve the complete inline directive, including its selector.
@@ -182,8 +203,8 @@ def selected_ranges(source, path, host, start=0, end=None, depth=0):
 			# Bound recursive selection independently of the iterative delimiter stack.
 			raise ValueError(f"{path}: guard nesting limit at byte {first.start}")
 		yield cursor, first.start
-		if match[1].decode() == host:
+		if value == profile[index]:
 			# The outer scan already balanced even the bytes we skip.
-			yield from selected_ranges(source, path, host, last.start + 1, last.stop - 1, depth + 1)
+			yield from selected_ranges(source, path, profile, last.start + 1, last.stop - 1, depth + 1)
 		cursor = last.stop
 	yield cursor, end

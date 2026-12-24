@@ -6,8 +6,21 @@
 ; Borrow a native state or pass null where libc supplies internal state.
 %Mbstate = type opaque
 
-; @skip WCHAR_MIN — wchar_t signedness differs on Linux arm64 and x86-64 (#622).
-; @skip WCHAR_MAX — wchar_t signedness differs on Linux arm64 and x86-64 (#622).
+; Only glibc arm64 uses unsigned 32-bit wide characters.
+&cfg(os = "darwin") {
+	&const WCHAR_MIN = -2147483648
+	&const WCHAR_MAX = 2147483647
+}
+&cfg(os = "linux") {
+	&cfg(arch = "aarch64") {
+		&const WCHAR_MIN = 0
+		&const WCHAR_MAX = 4294967295
+	}
+	&cfg(arch = "x86_64") {
+		&const WCHAR_MIN = -2147483648
+		&const WCHAR_MAX = 2147483647
+	}
+}
 ; @skip WEOF — import the existing sentinel from <wctype.h>.
 
 ; Counts below measure wide code units unless a byte count is specified.

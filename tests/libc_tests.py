@@ -256,6 +256,10 @@ int create(const char *p) {
 int reopen(const char *p) {
 	return open(p, O_RDONLY | O_CLOEXEC);
 }
+/* Check the combined directory flags without relying on filesystem behavior. */
+int open_directory(const char *p) {
+	return open(p, O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW);
+}
 """
 	flags = [*binding_sdk_flags(), "-S", "-emit-llvm", "-o", "-"]
 	native = subprocess.check_output([*clang, *flags, "-std=c11", "-O0", "-fno-builtin", "-x", "c", "-"],
@@ -272,7 +276,7 @@ int reopen(const char *p) {
 				calls.append(args.replace("noundef ", ""))
 		return calls
 
-	for name, count in (("@open", 2), ("@sem_open", 1)):
+	for name, count in (("@open", 3), ("@sem_open", 1)):
 		# Missing calls must fail even when both sets of operands are empty.
 		expected, actual = arguments(native, name), arguments(imported, name)
 		if len(expected) != count or actual != expected:
@@ -555,7 +559,9 @@ def native_c_bindings():
 	clang = [os.environ.get("CLANG") or str(llvm / "clang")]
 	link = clang + binding_sdk_flags() + shlex.split(os.environ.get("LDFLAGS", ""))
 	abi = runpy.run_path("tools/binding_abi.py")
-	for host in ("darwin", "linux"):
+	native = tools["SOURCE"]["native_profile"]()
+	for host, arch in tools["SOURCE"]["PROFILES"]:
+		# Audit every supported selection, then compile only for this machine.
 		exports = {("errno.h", "@__error" if host == "darwin" else "@__errno_location"): "@errno_location"}
 		if host == "linux":
 			# The scanner redirect must remain public under its standard name.
@@ -571,8 +577,8 @@ def native_c_bindings():
 		# The fixed-format string conversions lack an explicit output capacity.
 		omissions.update(("time.h", name) for name in ("asctime", "ctime", "asctime_r", "ctime_r"))
 		# Rounding mode is dynamic and long double precision varies within Linux.
-		omissions.update(("float.h", name) for name in ("FLT_ROUNDS", "DECIMAL_DIG", "LDBL_MANT_DIG",
-			"LDBL_DIG", "LDBL_DECIMAL_DIG", "LDBL_MAX", "LDBL_MIN", "LDBL_TRUE_MIN", "LDBL_EPSILON"))
+		omissions.update(("float.h", name) for name in ("FLT_ROUNDS",
+			"LDBL_MAX", "LDBL_MIN", "LDBL_TRUE_MIN", "LDBL_EPSILON"))
 		# Long double arguments and results require target selection beyond OS guards.
 		omissions.update(("math.h", name + "l") for name in abi["MATH"])
 		# Every nexttoward variant takes a long double direction, even nexttowardf.
@@ -594,6 +600,8 @@ def native_c_bindings():
 		flags = abi["FCNTL_FLAGS"] + (["F_GETPATH"] if host == "darwin" else [])
 		# Explicit types preserve non-int constants and missing-name diagnostics.
 		required = {**abi["INTEGER_CONSTANTS"], "fcntl.h": {("int", 32): flags}}
+		wide = "unsigned int" if (host, arch) == ("linux", "aarch64") else "int"
+		required["wchar.h"] = {(wide, 32): ["WCHAR_MIN", "WCHAR_MAX"]}
 		if required.keys() - headers.keys():
 			# Losing a constant-only header also removes every opportunity to probe it.
 			sys.exit(f"native_c_bindings: missing constant headers {required.keys() - headers.keys()}")
@@ -602,7 +610,7 @@ def native_c_bindings():
 		for index, (key, source) in enumerate(headers.items()):
 			# Apply the catalogue selector without opening dependencies on the other host.
 			data = source.read_bytes()
-			body = b"".join(data[a:b] for a, b in select(data, source, host)).decode()
+			body = b"".join(data[a:b] for a, b in select(data, source, (host, arch))).decode()
 			# Audit only active omission comments, retaining the header and reason.
 			for reason in re.findall(r"^[ \t]*; @skip\b(.*)$", body, re.M):
 				# Every active omission needs one public name and a nonempty reason.
@@ -742,7 +750,7 @@ def native_c_bindings():
 		if host == "darwin" and "_NSGetExecutablePath" not in reviewed.get("mach-o/dyld.h", {}):
 			# The executable path query has no Linux counterpart.
 			sys.exit("native_c_bindings: missing Darwin dyld query")
-		if host != sys.platform:
+		if (host, arch) != native:
 			# Only the native inventory can be linked on this runner.
 			continue
 		with tempfile.TemporaryDirectory(dir=build, prefix="C bindings ") as folder:
