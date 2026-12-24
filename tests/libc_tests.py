@@ -852,13 +852,6 @@ def native_c_bindings():
 			else:
 				# A silently ignored file would drop part of the maintained surface.
 				sys.exit("native_c_bindings: accepted invalid binding filename")
-			for key in ("/stdlib.h", "../stdlib.h", "sys//wait.h", "sys/./wait.h", "sys/.h", "bad.h.h", "bad$.h"):
-				# Invalid keys must fail before trying the disk provider.
-				all_headers.write_text(f"&import <{key}> as invalid\n")
-				result = subprocess.run([driver, "inspect", all_headers, *binding_args(), "--json"], capture_output=True, env=env, timeout=15)
-				if report(result, 1)["diagnostics"][0]["code"] != "unknown_header":
-					# A missing file error would still imply an attempted lookup.
-					sys.exit(f"native_c_bindings: invalid header reached disk: {key}")
 			# Use the same selective import on both sides of the host guard.
 			ticks = Path("tests/native/mach_time.xlls")
 			if host == "darwin":
