@@ -23,7 +23,7 @@ The [maintained disk bindings](../bindings) cover the compiler's libc and POSIX 
 | [ctype.h](../bindings/ctype.xlls) | C11 narrow character predicates and case conversions |
 | [wchar.h](../bindings/wchar.xlls) | Wide strings, memory, numeric parsing and multibyte conversions |
 | [wctype.h](../bindings/wctype.xlls) | C11 wide character predicates, case conversions, named classes and transformations, plus `&WEOF` |
-| [stdlib.h](../bindings/stdlib.xlls) | malloc, calloc, realloc, aligned_alloc, free, exit, getenv, realpath, mkstemp, mkdtemp, atoi, atol, atoll, strtol, strtoll, strtoul, strtoull, atof, strtod, strtof |
+| [stdlib.h](../bindings/stdlib.xlls) | malloc, calloc, realloc, aligned_alloc, free, exit, getenv, unsetenv, realpath, mkstemp, mkdtemp, atoi, atol, atoll, strtol, strtoll, strtoul, strtoull, atof, strtod, strtof |
 | [math.h](../bindings/math.xlls) | Scalar trigonometry, hyperbolic functions, powers, logarithms, scaling, rounding, remainders, error and gamma functions, minimum and maximum, fused multiply-add, decomposition and NaN construction |
 | [inttypes.h](../bindings/inttypes.xlls) | strtoimax, strtoumax |
 | [string.h](../bindings/string.xlls) | C11 memory and string functions from §7.24, excluding optional Annex K |
@@ -53,6 +53,8 @@ Use `i32` for the C `int` exponent in `ldexp` and `scalbn` and for the result of
 Use a separate writable `i32` slot for the exponent from `@frexp` or `@frexpf` and for the quotient bits from `@remquo` or `@remquof`. Match the integral output of `@modf` to a `double` slot and `@modff` to a `float` slot. Pass the address with `&addr(~slot)`. Both `@nan` and `@nanf` accept a protected NUL-terminated tag. The host chooses how to interpret it.
 
 On glibc Linux link with `xllc build main.xlls -I "${BINDINGS_DIR:-bindings}" -o main -lm`. Put `-lm` after any other inputs that reference math functions. On Darwin use `xllc build main.xlls -I "${BINDINGS_DIR:-bindings}" -o main`. Clang links libSystem by default. If Clang cannot find the SDK, set `export SDKROOT="$(xcrun --show-sdk-path)"`. Importing a header does not add libraries to the link command.
+
+Pass a NUL-terminated, nonempty name without `=` to `@unsetenv`. Removing an absent variable succeeds. Check for -1 on failure. Copy any borrowed `@getenv` values before changing the environment.
 
 For `@aligned_alloc` in `<stdlib.h>`, pass the alignment first and the byte count second. Use an alignment supported by the host and a size that is an integral multiple of it. Both arguments are `size_t` (`i64`). Check for null before use and release the storage with `@free`. The [shared consumer](../tests/native/c_bindings.xlls) passes the result directly to `@free`.
 
