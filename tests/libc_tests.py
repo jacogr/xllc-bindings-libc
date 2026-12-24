@@ -134,6 +134,24 @@ def check_binding_abi(abi, clang, reviewed, expanded):
 				sys.exit(f"native_c_bindings: {key} {name} expected {target} {expected.get(target)}, got {physical} {actual.get(physical)}")
 
 
+def probe_target_constants(abi, clang, work):
+	"""Record native header values before enabling architecture-dependent imports."""
+	names = ("CHAR_MIN", "CHAR_MAX", "WCHAR_MIN", "WCHAR_MAX", "LDBL_MANT_DIG", "LDBL_DIG",
+		"LDBL_DECIMAL_DIG", "DECIMAL_DIG", "O_DIRECTORY", "O_NOFOLLOW",
+		"O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW")
+	source = [abi["probe_header"]("fcntl.h"), "#include <limits.h>", "#include <float.h>",
+		"#include <wchar.h>", "#include <stdio.h>", "int main(void) {"]
+	for name in names:
+		# Widen before printing to retain the mathematical value of unsigned limits.
+		source.append(f'printf("{name}=%lld (%s)\\n", (long long)({name}), '
+			f'_Generic(({name}), int: "int", unsigned int: "unsigned int", default: "other"));')
+	source.append("return 0; }")
+	program = work / "constants"
+	subprocess.run([*clang, *binding_sdk_flags(), "-std=c11", "-O0", "-x", "c", "-", "-o", program],
+		input="\n".join(source), text=True, check=True, timeout=30)
+	subprocess.run([program], check=True, timeout=15)
+
+
 def check_integer_constants(abi, clang, constants, expanded):
 	"""Compare imported decimal operands with the host's C types and mathematical values."""
 	values = {(name, int(width)): int(value) for name, width, value in
@@ -747,6 +765,7 @@ def native_c_bindings():
 			continue
 		with tempfile.TemporaryDirectory(dir=build, prefix="C bindings ") as folder:
 			work = Path(folder)
+			probe_target_constants(abi, clang, work)
 			all_headers = work / "all.xlls"
 			all_headers.write_text("\n".join(requests) + "\n")
 			doc = json.loads(subprocess.check_output([driver, "inspect", all_headers, *binding_args(), "--json"], env=env))
