@@ -224,6 +224,14 @@ PILOTS = {
 }
 
 
+# Previous native coverage is a minimum, independent of the suggestion samples.
+NATIVE_REQUIRED = {key: set(names) for key, names in REQUIRED.items()}
+NATIVE_REQUIRED["stdio.h"].update("dprintf fileno puts rename printf sscanf".split())
+NATIVE_REQUIRED["stdlib.h"].update("calloc mkdtemp realloc realpath getenv free malloc exit mkstemp".split())
+NATIVE_REQUIRED["unistd.h"].update("access link rmdir unlink readlink _exit".split())
+NATIVE_REQUIRED["errno.h"] = {"errno_location"}
+
+
 def probe_header(header):
 	"""Select the native feature profile needed by each reviewed header."""
 	prefix = ""

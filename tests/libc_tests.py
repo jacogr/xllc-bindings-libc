@@ -21,11 +21,12 @@ build = Path("build")
 llvm = Path(os.environ.get("LLVM_BIN", ""))
 catalogue = runpy.run_path("tools/bindings.py")
 driver = catalogue["XLLC"]
+directory = catalogue["ROOT"] / "bindings"
 
 
 def binding_args():
 	"""Pass the complete maintained tree as one explicit registration."""
-	return ("-I", str(catalogue["ROOT"] / "bindings"))
+	return ("-I", str(directory))
 
 
 def project_headers():
@@ -103,15 +104,32 @@ def check_binding_abi(abi, clang, reviewed, expanded):
 	"""Check physical symbols and lowered prototypes against the native C headers."""
 	flags = [*binding_sdk_flags(), "-std=c11", "-O0", "-fno-builtin", "-S", "-emit-llvm", "-x", "c", "-", "-o", "-"]
 	linker = abi["linker_name"]
+	# The catalogue requires the noreturn annotation separately from the C call shape.
+	normalized, matches = re.subn(r"(@_exit\([^()]*\)) noreturn$", r"\1", expanded, flags=re.M)
+	if matches != 1:
+		sys.exit("native_c_bindings: lost _exit noreturn")
+	actual = abi["signatures"](normalized, extended=True)
 	for key, functions in reviewed.items():
-		# Each header has its own probe, independent of the maintained XLLC declarations.
-		ir = subprocess.check_output([*clang, *flags], input=abi["address_probe"](key), text=True, timeout=30)
+		if not functions:
+			# Constant-only and inactive headers have no addresses to take.
+			continue
+		# errno_location is an XLLC alias for a host-specific accessor.
+		names = {public: physical[1:] if (key, public) == ("errno.h", "errno_location") else public
+			for public, physical in functions.items()}
+		probe = abi["address_probe"](key, names.values())
+		# Select the plain Darwin realpath symbol and expose glibc's POSIX extensions
+		# only for native ABI checks. Keep suggestion samples on their original profile.
+		if key == "stdlib.h":
+			probe = "#define _XOPEN_SOURCE 700\n" + probe
+		if key == "stdio.h" and sys.platform == "linux":
+			# dprintf and fileno are hidden in strict glibc C11 mode.
+			probe = "#define _POSIX_C_SOURCE 200809L\n" + probe
+		ir = subprocess.check_output([*clang, *flags], input=probe, text=True, timeout=30)
 		symbols = abi["addresses"](ir)
-		expected = abi["signatures"](ir, extended=key != "string.h")
-		actual = abi["signatures"](expanded, extended=key != "string.h")
+		expected = abi["signatures"](ir, extended=True)
 		for name, physical in functions.items():
 			# A missing or unsupported signature must never compare equal by accident.
-			target = symbols.get(name)
+			target = symbols.get(names[name])
 			if target not in expected or linker(target) != linker(physical) or actual.get(physical) != expected[target]:
 				sys.exit(f"native_c_bindings: {key} {name} expected {target} {expected.get(target)}, got {physical} {actual.get(physical)}")
 
@@ -120,6 +138,9 @@ def check_integer_constants(abi, clang, constants, expanded):
 	"""Compare imported decimal operands with the host's C types and mathematical values."""
 	values = {(name, int(width)): int(value) for name, width, value in
 		re.findall(r"^@integer_(\w+) = constant i(\d+) (-?\d+)$", expanded, re.M)}
+	if "@wide_eof = constant i32 -1" not in expanded.splitlines():
+		# The native wctype.h probe separately checks the host bit pattern.
+		sys.exit("native_c_bindings: changed WEOF sentinel")
 	for key, groups in constants.items():
 		# Use a separate translation unit per header to avoid incidental macro definitions.
 		probe = [abi["probe_header"](key)]
@@ -139,8 +160,11 @@ def check_integer_constants(abi, clang, constants, expanded):
 				sign = "-" if value < 0 else ""
 				probe.append(f'_Static_assert(_Generic(({name}), {ctype}: 1, default: 0) && '
 					f'sizeof({name}) * __CHAR_BIT__ == {bits} && (__int128)({name}) == {sign}{literal}, "{name}");')
-		subprocess.run([*clang, *binding_sdk_flags(), "-std=c11", "-fsyntax-only", "-x", "c", "-"],
-			input="\n".join(probe) + "\n", text=True, check=True, timeout=30)
+		result = subprocess.run([*clang, *binding_sdk_flags(), "-std=c11", "-fsyntax-only", "-x", "c", "-"],
+			input="\n".join(probe) + "\n", text=True, stderr=subprocess.PIPE, timeout=30)
+		if result.returncode:
+			# Identify the generating header as well as Clang's failing assertion.
+			sys.exit(f"native_c_bindings: {key} integer probe failed\n{result.stderr}")
 
 
 def check_record_layout(abi, driver, env, clang, work, header, record, tag, fields):
@@ -501,6 +525,13 @@ def check_binding_annotations(abi, functions):
 		arg = item["parameters"][slot - 1] if slot else None
 		if (arg and arg["mode"] != "ordinary") or (arg["type"] if arg else item["return"])["spelling"] != spelling:
 			sys.exit(f"native_c_bindings: changed directory pointer for {name} slot {slot}")
+	# Clang checks pointer ABI but cannot see these pointees in opaque LLVM IR.
+	accessor = "__error" if sys.platform == "darwin" else "__errno_location"
+	if functions[accessor]["return"].get("spelling") != "ptr(i32)" or functions["getenv"]["return"].get("spelling") != "ptr(i8)":
+		sys.exit("native_c_bindings: changed errno or environment result pointer")
+	if sys.platform == "darwin" and functions["_NSGetExecutablePath"]["parameters"][1]["type"].get("spelling") != "ptr(i32)":
+		# The buffer capacity is a writable 32-bit slot on Darwin.
+		sys.exit("native_c_bindings: changed executable path capacity pointer")
 	for name, slot in {"fopen": 0, "tmpfile": 0, "fread": 4, "fwrite": 4, "fclose": 1,
 			"ferror": 1, "fflush": 1, "fseek": 1, "fileno": 1, "fgetc": 1, "fputc": 2,
 			"feof": 1, "clearerr": 1, "ftell": 1, "rewind": 1, "fgets": 3, "fputs": 2,
@@ -515,7 +546,7 @@ def check_binding_annotations(abi, functions):
 def native_c_bindings():
 	"""Check both inventories against the compiler ABI and exercise host imports."""
 	tools = catalogue
-	headers = tools["selected_headers"]()
+	headers = tools["inventory"](directory)
 	if not headers or headers != project_headers():
 		# Compare the two discovery implementations before probing any declarations.
 		sys.exit("native_c_bindings: source and native provider inventories differ")
@@ -524,43 +555,13 @@ def native_c_bindings():
 	clang = [os.environ.get("CLANG") or str(llvm / "clang")]
 	link = clang + binding_sdk_flags() + shlex.split(os.environ.get("LDFLAGS", ""))
 	abi = runpy.run_path("tools/binding_abi.py")
-	# Keep independent prototypes only for functions outside the reviewed C probes.
-	common = {
-		"declare i32 @access(ptr, i32)",
-		"declare i32 @dprintf(i32, ptr, ...)",
-		"declare i32 @fileno(ptr(%FILE))",
-		"declare i32 @link(ptr, ptr)",
-		"declare i32 @mkstemp(ptr)",
-		"declare i32 @puts(ptr)",
-		"declare i32 @rename(ptr, ptr)",
-		"declare i32 @rmdir(ptr)",
-		"declare i32 @unlink(ptr)",
-		"declare i64 @readlink(ptr, ptr, i64)",
-		"declare ptr @calloc(i64, i64)",
-		"declare ptr @mkdtemp(ptr)",
-		"declare ptr @realloc(ptr, i64)",
-		"declare ptr @realpath(ptr, ptr)",
-		"declare ptr(i8) @getenv(ptr)",
-		"declare void @_exit(i32) noreturn",
-		"declare void @free(ptr)",
-		"declare ptr @malloc(i64)", "declare void @exit(i32)", "declare i32 @printf(ptr, ...)",
-	}
 	for host in ("darwin", "linux"):
-		# Each host has a distinct errno accessor and scanner ABI.
-		if host == "darwin":
-			# Retain the C9 dyld surface after retiring executable-relative lookup.
-			expected = common | {"declare ptr(i32) @__error()", "declare i32 @sscanf(ptr, ptr, ...)",
-				"declare i32 @_NSGetExecutablePath(ptr, ptr(i32))"}
-		else:
-			# glibc maps the public scanner spelling to its ISO C99 symbol.
-			expected = common | {"declare ptr(i32) @__errno_location()", "declare i32 @__isoc99_sscanf(ptr, ptr, ...)"}
 		exports = {("errno.h", "@__error" if host == "darwin" else "@__errno_location"): "@errno_location"}
 		if host == "linux":
 			# The scanner redirect must remain public under its standard name.
 			exports["stdio.h", "@__isoc99_sscanf"] = "@sscanf"
 		origins = {}
-		unprobed = set()
-		reviewed = {key: {} for key in abi["PILOTS"]}
+		reviewed = {key: {} for key in headers}
 		omissions = {("errno.h", "errno"), ("limits.h", "CHAR_MIN"), ("limits.h", "CHAR_MAX")} | {("sys/wait.h", name)
 			for name in [*abi["WAIT_MACROS"], "waitid"]}
 		# Require reasons for deferred spawn configuration.
@@ -580,73 +581,96 @@ def native_c_bindings():
 		# Unbounded output and va_list forwarding are deliberate coverage gaps.
 		omissions.update(("stdio.h", name) for name in
 			("sprintf", "vprintf", "vfprintf", "vsnprintf", "vsprintf", "vscanf", "vfscanf", "vsscanf"))
+		# Only glibc declares the scheduling operations and lacks the dyld query.
+		linux_only = {("spawn.h", "posix_spawnattr_" + op + field)
+			for op in ("get", "set") for field in ("schedparam", "schedpolicy")}
+		linux_only.update({("mach-o/dyld.h", "_NSGetExecutablePath"), ("semaphore.h", "sem_timedwait")})
 		if host == "linux":
-			# Only glibc declares the priority scheduling operations.
-			omissions.update(("spawn.h", "posix_spawnattr_" + op + field)
-				for op in ("get", "set") for field in ("schedparam", "schedpolicy"))
-			# Linux uses procfs in place of the Darwin executable path query.
-			omissions.add(("mach-o/dyld.h", "_NSGetExecutablePath"))
+			# Keep these omissions mandatory on their original host.
+			omissions.update(linux_only)
 		omissions.update(("fcntl.h", name) for name in abi["fcntl_omissions"](host))
 		requests = []
 		# Only Darwin includes the descriptor path command.
 		flags = abi["FCNTL_FLAGS"] + (["F_GETPATH"] if host == "darwin" else [])
-		constants = {**abi["INTEGER_CONSTANTS"], "fcntl.h": {("int", 32): flags}}
+		# Explicit types preserve non-int constants and missing-name diagnostics.
+		required = {**abi["INTEGER_CONSTANTS"], "fcntl.h": {("int", 32): flags}}
+		if required.keys() - headers.keys():
+			# Losing a constant-only header also removes every opportunity to probe it.
+			sys.exit(f"native_c_bindings: missing constant headers {required.keys() - headers.keys()}")
+		constants = {}
 		skips = set()
 		for index, (key, source) in enumerate(headers.items()):
 			# Apply the catalogue selector without opening dependencies on the other host.
 			data = source.read_bytes()
 			body = b"".join(data[a:b] for a, b in select(data, source, host)).decode()
 			# Audit only active omission comments, retaining the header and reason.
-			for reason in re.findall(r"^\s*; @skip (.*)$", body, re.M):
+			for reason in re.findall(r"^[ \t]*; @skip\b(.*)$", body, re.M):
 				# Every active omission needs one public name and a nonempty reason.
-				name, separator, why = reason.partition(" — ")
-				if not separator or not why.strip() or (key, name) in skips:
+				match = re.fullmatch(r"(\w+) — (.+)", reason.strip())
+				if not match or (key, match[1]) in skips:
 					sys.exit(f"native_c_bindings: invalid {key} omission {reason!r}")
-				skips.add((key, name))
+				skips.add((key, match[1]))
 			aliases = dict(re.findall(r"&export (@\w+) as (@\w+)", body))
 			for physical, public in aliases.items():
-				# Reviewed names may use an SDK redirect verified by the native probe.
-				if public[1:] not in abi["PILOTS"].get(key, ()) and exports.pop((key, physical), None) != public:
+				# Keep exceptional redirects fixed. Other public names are checked by Clang.
+				if (key, physical) in exports and exports.pop((key, physical)) != public:
 					sys.exit(f"native_c_bindings: unexpected {host} alias {physical} as {public}")
 			requests.append(f"&import <{key}> as h{index}")
-			if key in constants:
-				# Check both OS selections even when only one can run the native probe.
-				active = re.findall(r"^\s*&const\s+(\w+)\s*=", body, re.M)
-				expected_names = [name for names in constants[key].values() for name in names]
-				if key == "float.h":
-					# Compile real operands at their declared precision alongside the integer limits.
-					for ctype, names in abi["FLOAT_VALUES"].items():
-						expected_names.extend(names)
-						requests.extend(f"@real_{name} = constant {ctype} h{index}::&{name}" for name in names)
-				if sorted(active) != sorted(expected_names):
-					# Reject missing, duplicate or unreviewed names before importing the public set.
-					sys.exit(f"native_c_bindings: {host} {key} names differ {set(active) ^ set(expected_names)}")
-				for (_, bits), names in constants[key].items():
-					# Use the width of the promoted expression in the bitcode consumer.
+			active = re.findall(r"^\s*&const\s+(\w+)\s*=", body, re.M)
+			groups = {kind: list(names) for kind, names in required.get(key, {}).items()}
+			baseline = {name for names in groups.values() for name in names}
+			if key == "float.h":
+				# Compile real operands at their declared precision alongside the integer limits.
+				for ctype, names in abi["FLOAT_VALUES"].items():
+					baseline.update(names)
+					requests.extend(f"@real_{name} = constant {ctype} h{index}::&{name}" for name in names)
+			if key == "wctype.h":
+				# The imported -1 sentinel and unsigned host spelling share a bit pattern.
+				baseline.add("WEOF")
+				requests.append(f"@wide_eof = constant i32 h{index}::&WEOF")
+			if len(active) != len(set(active)):
+				# A duplicate would generate two identical global operand names.
+				sys.exit(f"native_c_bindings: {host} {key} duplicate constants")
+			if baseline.difference(active):
+				# Reject a lost baseline constant even when another takes its place.
+				sys.exit(f"native_c_bindings: {host} {key} missing constants {baseline.difference(active)}")
+			for name in active:
+				if (key, name) in skips:
+					# Active constants cannot also be deferred.
+					sys.exit(f"native_c_bindings: conflicting {key} constant {name}")
+				if name not in baseline:
+					# Ordinary macros must pass the host int type, width and value assertions.
+					groups.setdefault(("int", 32), []).append(name)
+			if groups:
+				# Generate a separate C translation unit only for headers with integers.
+				constants[key] = groups
+				for (_, bits), names in groups.items():
 					requests.extend(f"@integer_{name} = constant i{bits} h{index}::&{name}" for name in names)
 			for line in map(str.strip, body.splitlines()):
 				# The public spelling may differ from the physical declaration.
-				if not line.startswith("declare "):
+				if not re.match(r"declare\b", line):
 					continue
-				name = re.search(r"@\w+", line)[0]
+				match = re.search(r"@([A-Za-z_]\w*)\s*\(", line)
+				if not match:
+					# Unsupported spellings must never silently remove a native probe.
+					sys.exit(f"native_c_bindings: unsupported {key} declaration {line!r}")
+				name = "@" + match[1]
 				public = aliases.get(name, name)[1:]
-				if (key, public) in skips or line in origins:
+				if (key, public) in skips or (key, name[1:]) in skips or line in origins:
 					# Duplicates and contradictory skips can otherwise hide a lost export.
 					sys.exit(f"native_c_bindings: conflicting {key} declaration {public}")
-				if public in abi["PILOTS"].get(key, ()):
-					# Reviewed names are checked against Clang on their native host.
-					reviewed[key][public] = name
-				else:
-					# Retain the exact source contract outside the audited subset.
-					unprobed.add(line)
+				if public in reviewed[key]:
+					# Never let a second declaration replace a probe.
+					sys.exit(f"native_c_bindings: duplicate {key} declaration {public}")
+				reviewed[key][public] = name
 				origins[line] = source.resolve()
 				requests.append(f"@ref{len(requests)} = constant ptr h{index}::@{public}")
 		if exports:
 			# The physical functions may still link after losing their public aliases.
 			sys.exit(f"native_c_bindings: missing {host} aliases {exports}")
-		for key, names in abi["REQUIRED"].items():
+		for key, names in abi["NATIVE_REQUIRED"].items():
 			# Missing names cannot be detected by inspecting only the functions that remain.
-			missing = set(names) - reviewed[key].keys()
+			missing = names - reviewed.get(key, {}).keys()
 			if missing:
 				sys.exit(f"native_c_bindings: {host} missing {key} {sorted(missing)}")
 		omissions.update(("dlfcn.h", name) for name in ("RTLD_DEFAULT", "RTLD_NEXT"))
@@ -670,9 +694,9 @@ def native_c_bindings():
 			if reviewed.pop(mach) or (mach, "mach_absolute_time") not in skips:
 				sys.exit("native_c_bindings: expected Mach clock omission on Linux")
 		omissions.add(("semaphore.h", "SEM_FAILED"))
-		if host == "linux":
-			# The timed operation needs the timespec type from another header.
-			omissions.add(("semaphore.h", "sem_timedwait"))
+		if host == "darwin" and skips & linux_only:
+			# New omissions must not hide a misplaced platform guard.
+			sys.exit(f"native_c_bindings: misplaced Linux omissions {skips & linux_only}")
 		for name in abi["UNNAMED_SEMAPHORES"]:
 			# Only glibc supports the unnamed lifecycle and count query.
 			if host == "linux" and name not in reviewed["semaphore.h"]:
@@ -712,13 +736,12 @@ def native_c_bindings():
 		if ("stdlib.h", "strtold") not in skips:
 			# The Linux targets require different long double return types.
 			sys.exit(f"native_c_bindings: {host} missing strtold deferral")
-		other = {(key, name) for key, name in skips if name not in abi["PILOTS"].get(key, ())}
-		if other != omissions:
-			# Host-specific omissions must remain inside their corresponding guards.
-			sys.exit(f"native_c_bindings: {host} omissions {other ^ omissions}")
-		if unprobed != expected:
-			# Check the ABI of the remaining declarations independently of their count.
-			sys.exit(f"native_c_bindings: {host} ABI difference {unprobed ^ expected}")
+		if omissions - skips:
+			# Additional reasoned omissions are allowed without editing the coverage floor.
+			sys.exit(f"native_c_bindings: {host} missing omissions {omissions - skips}")
+		if host == "darwin" and "_NSGetExecutablePath" not in reviewed.get("mach-o/dyld.h", {}):
+			# The executable path query has no Linux counterpart.
+			sys.exit("native_c_bindings: missing Darwin dyld query")
 		if host != sys.platform:
 			# Only the native inventory can be linked on this runner.
 			continue
@@ -749,6 +772,10 @@ def native_c_bindings():
 				# Missing or misplaced functions indicate a provider or alias mismatch.
 				sys.exit(f"native_c_bindings: wrong host declarations {actual.items() ^ origins.items()}")
 			expanded = subprocess.check_output([driver, "expand", all_headers, *binding_args()], env=env, timeout=30).decode()
+			if host == "darwin":
+				# Darwin declares mkdtemp in unistd.h outside the POSIX realpath profile.
+				reviewed["unistd.h"]["mkdtemp"] = reviewed["stdlib.h"].pop("mkdtemp")
+			check_binding_abi(abi, clang, reviewed, expanded)
 			check_integer_constants(abi, clang, constants, expanded)
 			check_socket_layouts(abi, driver, env, clang, work, host)
 			# Pointer order differs despite identical record size and alignment.
@@ -783,7 +810,6 @@ def native_c_bindings():
 			elif not any(item["name"] == "%Semaphore" and item.get("rhs") == "opaque" for item in doc["declarations"]):
 				# Darwin supplies only named handles.
 				sys.exit("native_c_bindings: expected opaque Darwin semaphore")
-			check_binding_abi(abi, clang, reviewed, expanded)
 			functions = {item["name"][1:]: item for item in doc["declarations"] if item["kind"] == "function"}
 			for public, physical in reviewed["stdio.h"].items():
 				# Check scanner permissions by public name even on glibc redirects.

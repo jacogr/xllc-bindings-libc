@@ -607,13 +607,42 @@ the lookup error, reads the exported integer and closes the handle before
 comparing the saved value. The executable links with `-ldl` on Linux.
 Darwin uses libSystem.
 
+## Adding a native probe
+
+Add a marked header under `bindings/` or extend an existing one. Run `make abi`.
+For an ordinary C function, the active declaration supplies the public name and the
+expected link symbol. Clang takes its address through the host header and supplies
+the independent symbol and prototype. The test compares these with the expanded
+module and links every selected function. New ordinary functions need no Python
+signature entry. See the [isolated sched.h example](../tests/fixtures/sched.xlls)
+and run `python3 -B tests/routine.py` for the addition and negative cases.
+
+New integer constants default to C `int`. Clang checks type, width and value.
+Give other types an explicit probe, as for unsigned limits, floating constants
+and the WEOF sentinel. Keep checks for pointees, permissions and record layouts
+that LLVM opaque pointers cannot distinguish. A missing or unsupported signature
+fails verification. Document a deferred name with `; @skip name — reason`
+under the applicable host guard. A skip cannot replace a required declaration.
+
+The native checks retain minimum sets of functions, constants and known omissions
+so that deleting a probe cannot make a smaller catalogue pass. Extend those sets
+when deliberately establishing a new coverage baseline. The suggestion inventories
+remain independent of routine additions.
+
+The native stdlib.h probe selects the XSI profile for the plain Darwin realpath
+symbol and glibc declarations. Darwin supplies mkdtemp in unistd.h. The errno
+accessor uses its host spelling, while the scanner probes use public names to
+check glibc redirects.
+
 ## B0 pilot for string.h
 
 See the [suggestion plan](binding-suggestions.md) for proposed declaration generation and independent ABI checks.
 
 Run `make audit` to compare two reports byte for byte. Run `python3 tools/bindings-audit.py` to print the JSON or pass `--clang /path/to/clang` to select the host compiler. The probes, emitted LLVM and report are in `build/bindings-audit/`.
 
-The binding tests and development audit share the reviewed inventories and simple C address probes in [binding_abi.py](../tools/binding_abi.py). `make abi` checks the native compiler against Clang on reviewed names and checks the remaining declarations against independent source contracts. The full suite also runs the audit and suggestion tests. An ordinary addition within a reviewed inventory requires no runner changes. Promote reviewed names into `REQUIRED` when establishing a new coverage baseline. Include checks for any new access or identity rules that disappear in LLVM IR.
+The native suite and development audit share [C address probes](../tools/binding_abi.py).
+The audit keeps its reviewed sample for comparable reports. The native suite uses the
+[active catalogue](#adding-a-native-probe) for the current host.
 
 The reviewed inventory is the 22 functions in ISO C11 §7.24. Optional Annex K, types, constants, macros and extensions are outside this pilot. Other visible functions can come from transitive includes and appear under `unreviewed`. The report lists other maintained headers separately. Only the reviewed functions contribute to the three coverage counts.
 

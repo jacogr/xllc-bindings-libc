@@ -22,4 +22,5 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 
 - Keep the header reference and coverage records in sync with changes to the bindings.
 - Run `make test` with `XLLC` and `LLVM_BIN` set as described in the README. Check host-specific changes on the supported CI platforms.
+- Use the [native probe guide](docs/libc-coverage.md#adding-a-native-probe) for additions. Keep the independent coverage checks and avoid copying routine signatures into Python.
 - Comment new or changed functions and branches. Keep suggestions separate from reviewed declarations.
