@@ -343,7 +343,7 @@ def check_binding_annotations(abi, functions):
 	protected = {"open": (1,), "memchr": (0, 1), "memcmp": (1, 2), "memmove": (2,), "strerror": (0,),
 		"strchr": (0, 1), "strpbrk": (0, 1, 2), "strrchr": (0, 1), "strstr": (0, 1, 2),
 		"bcmp": (1, 2), "bcopy": (1,), "index": (0, 1), "rindex": (0, 1),
-		"strcasecmp": (1, 2), "strncasecmp": (1, 2), "atof": (1,), "atoi": (1,), "atol": (1,), "atoll": (1,),
+		"strcasecmp": (1, 2), "strncasecmp": (1, 2), "atof": (1,), "atoi": (1,), "atol": (1,), "atoll": (1,), "unsetenv": (1,),
 		"wctype": (1,), "wctrans": (1,), "fputs": (1,),
 		"fprintf": (2,), "snprintf": (3,), "scanf": (1,), "fscanf": (2,)}
 	if sys.platform == "linux":

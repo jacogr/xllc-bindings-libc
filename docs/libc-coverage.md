@@ -636,7 +636,7 @@ when deliberately establishing a new coverage baseline. The suggestion inventori
 remain independent of routine additions.
 
 The native stdlib.h probe selects the XSI profile for the plain Darwin realpath
-symbol and glibc declarations. Darwin supplies mkdtemp in unistd.h. The errno
+symbol and glibc declarations. It also checks the POSIX `unsetenv` symbol and prototype. The source permission check covers the read-only name. Darwin supplies mkdtemp in unistd.h. The errno
 accessor uses its host spelling, while the scanner probes use public names to
 check glibc redirects.
 
