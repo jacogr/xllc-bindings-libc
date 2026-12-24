@@ -339,7 +339,9 @@ widths and field offsets with the native header. All three profiles use
 a 16-byte timespec aligned to 8 bytes with signed long fields at offsets
 0 and 8. The existing compiler timer still passes two adjacent i64 slots.
 The [consumer](../tests/native/c_bindings.xlls) uses a named record and checks
-a monotonic read without requiring the clock to advance.
+a monotonic read without requiring the clock to advance. The ABI probes
+cover `clock_getres` independently so the consumer can use `clock_gettime`
+directly without overwriting an unused resolution.
 
 ### Calendar conversions
 
@@ -388,8 +390,11 @@ and 19. The binding keeps the original opaque stream and byte pointer.
 Run `python3 tools/bindings-audit.py --header sys/stat.h` to check the two
 timestamp functions and fourteen deferrals. The C probe checks the const
 pointers before LLVM erases their pointee types. The native test checks the
-size and alignment of a pair of `%Timespec` records against C, exercises a
-null argument and checks distinct access and modification times on a file.
+size and alignment of a pair of `%Timespec` records against C. The consumer
+passes distinct access and modification times to `utimensat` so a swapped
+field or incorrect stride changes the observed timestamps. The source checks
+preserve the nullable read-only timestamp pointer for `futimens` without
+setting the file times to the current time.
 
 The [stat layout review](https://github.com/jacogr/xllc/issues/631) tracks
 different Linux record sizes and field offsets. The
@@ -459,8 +464,9 @@ and opaque conventions record when reviewing suggestions.
 `make abi` checks both symbols, C pointer types
 and all six category values. In the order `LC_ALL`, `LC_COLLATE`, `LC_CTYPE`,
 `LC_MONETARY`, `LC_NUMERIC`, `LC_TIME`, Darwin arm64 uses 0, 1, 2, 3, 4, 5.
-Both glibc targets use 6, 3, 0, 4, 1, 2. The consumer selects and queries
-the C locale without depending on installed locale data.
+Both glibc targets use 6, 3, 0, 4, 1, 2. The consumer selects
+the C locale and accesses the opaque conventions record. The source checks
+preserve the nullable name parameter for queries.
 
 ### Wide strings and conversions
 
