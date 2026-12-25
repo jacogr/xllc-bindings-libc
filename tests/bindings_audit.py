@@ -654,6 +654,20 @@ define i32 @example() {
 			target = next(iter(AUDIT["compare_pilots"]([report])["targets"].values()))
 			self.assertEqual(target["ownership"]["strlen"], row["ownership"])
 
+	def test_quoted_owner(self):
+		"""Quoted and byte-escaped spellings occupy the same LLVM function."""
+		for symbol in ('@"strlen"', r'@"str\6Cen"'):
+			# Retain the original bytes for evidence and match the bare C spelling.
+			current = f"declare i64 {symbol}(&owned ptr)"
+			self.strings.write_text(current + "\n")
+			args = ("--suggest", "--binding", self.strings)
+			report = json.loads(self.command(*args, "--json"))
+			self.assertEqual(report["bound"]["strlen"]["status"], "verified")
+			row = report["suggestions"]["strlen"]
+			self.assertEqual(row["ownership"]["declaration"], current)
+			self.assertIsNone(row["declaration"])
+			self.assertNotIn("@strlen(", self.command(*args))
+
 	def test_selected_binding(self):
 		"""Leave explicit skips, matching declarations and stronger contracts alone."""
 		AUDIT["WORK"].mkdir(parents=True, exist_ok=True)

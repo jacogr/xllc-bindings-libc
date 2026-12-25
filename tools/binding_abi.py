@@ -417,7 +417,7 @@ def signatures(ir, *, extended=False):
 
 def linker_name(symbol):
 	"""Compare simple LLVM names after Darwin prefixing and explicit prefix suppression."""
-	name = symbol[1:].strip('"')
+	name = SOURCE["identifier"](symbol)[1:].strip('"')
 	if name.startswith(r"\01"):
 		# Clang emits this form for Darwin strerror even without a redirect.
 		return name[3:]

@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / "build/bindings-audit"
 CATALOGUE = runpy.run_path(str(ROOT / "tools/bindings.py"))
 SOURCE = CATALOGUE["SOURCE"]
+identifier = SOURCE["identifier"]
 XLLC = CATALOGUE["XLLC"]
 selected_headers = CATALOGUE["selected_headers"]
 ABI = runpy.run_path(str(ROOT / "tools/binding_abi.py"))
@@ -291,25 +292,23 @@ def binding(path, *, declarations=None, contracts=None):
 		for item in doc["declarations"]:
 			if item["name"] in names and (contract := SOURCE["ownership"](source, item)):
 				# Only the authored source can establish ownership.
-				contracts[item["name"]] = contract
+				contracts[identifier(item["name"])] = contract
 	if declarations is not None:
 		# Compare the active source spelling before offering annotation changes.
 		for item in doc["declarations"]:
 			# Inspect ranges are byte offsets in the standalone header.
-			identity = item["name"]
-			if identity.startswith('%"'):
-				# Use the LLVM byte decoder so quoted providers share the same identity.
-				key = SOURCE["decode_bytes"](identity[2:-1].encode())
-				identity = "%" + key.decode("utf-8", errors="surrogateescape")
+			identity = identifier(item["name"])
 			if identity in HANDLES.values() and item.get("rhs") != "opaque":
 				# A concrete or managed identity cannot be shared with a generated opaque provider.
 				declarations[identity] = source[slice(*item["range"])].decode()
 			if item["name"] in names:
 				# Retain the physical function spelling for source comparisons.
-				declarations[item["name"]] = source[slice(*item["range"])].decode()
-	renamed = {name.decode(): alias[1:].decode() for alias, name in exports.items()}
-	public = {renamed.get(name, name[1:]): name for name in names}
-	if len(renamed) != len(exports) or not renamed.keys() <= names or len(public) != len(names):
+				declarations[identity] = source[slice(*item["range"])].decode()
+	# Keep the original symbol for expanded IR while matching exports by LLVM identity.
+	physical = {identifier(name): name for name in names}
+	renamed = {identifier(name.decode()): alias[1:].decode() for alias, name in exports.items()}
+	public = {renamed.get(key, key[1:]): name for key, name in physical.items()}
+	if len(renamed) != len(exports) or not renamed.keys() <= physical.keys() or len(public) != len(names):
 		# Do not count duplicate physical aliases or overlapping public names twice.
 		raise ValueError("unresolved or conflicting export")
 	ir = subprocess.check_output([xllc, "expand", path], text=True)
@@ -458,14 +457,15 @@ def suggestions(report, types, addresses, expected, declarations, contracts):
 		# Preserve evidence even when a deliberate omission prevents a draft.
 		bound = report["bound"].get(name)
 		symbol = bound["binding_symbol"] if bound else "@" + name
+		identity = identifier(symbol)
 		target = addresses.get(name)
 		reasons = []
 		row = rows[name] = dict(clang_symbol=target, clang_signature=expected.get(target),
 			type=types[name], verification="unverified", declaration=None, predicted_signature=None,
-			current=declarations.get(symbol), reasons=reasons)
-		if symbol in contracts:
+			current=declarations.get(identity), reasons=reasons)
+		if identity in contracts:
 			# Preserve the physical contract even for a skip or a renamed export.
-			row["ownership"] = contracts[symbol]
+			row["ownership"] = contracts[identity]
 		if name in report["skipped"] or name in report["conflicts"]:
 			# A conflict still fails the original audit. Never suggest replacing a skip.
 			row["category"] = "skipped"
@@ -474,7 +474,7 @@ def suggestions(report, types, addresses, expected, declarations, contracts):
 				reasons.append("binding conflicts with skip")
 			reasons.append(report["skipped"].get(name) or report["conflicts"][name])
 			continue
-		if not bound and symbol in declarations:
+		if not bound and identity in declarations:
 			# An export can hide the public name while the physical declaration remains occupied.
 			reasons.append("physical declaration already exported under another name")
 		if "ownership" in row:
@@ -806,9 +806,9 @@ def audit(clang, path, *, suggest=False, header="string.h", sample=None):
 				status = "verified"
 			bound[name] = dict(status=status, clang_symbol=target, binding_symbol=symbol,
 				clang_signature=want, binding_signature=got)
-			if symbol in contracts:
+			if identifier(symbol) in contracts:
 				# Preserve authored evidence even when the physical ABI disagrees.
-				bound[name]["ownership"] = contracts[symbol]
+				bound[name]["ownership"] = contracts[identifier(symbol)]
 		elif name in skips:
 			# Preserve the reason for every intentional omission.
 			skipped[name] = skips[name]

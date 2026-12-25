@@ -131,6 +131,16 @@ def decode_bytes(raw):
 	return re.sub(rb"\\(\\|[0-9a-fA-F]{2})", decode_escape, raw)
 
 
+def identifier(name):
+	"""Resolve quoted LLVM names to the same simple identities as bare spellings."""
+	if name.startswith(('@"', '%"')):
+		# Keep non-identifier bytes and explicit linker prefixes in their LLVM form.
+		raw = decode_bytes(name[2:-1].encode())
+		if re.fullmatch(rb"[-a-zA-Z_.$][-\w.$]*", raw):
+			return name[0] + raw.decode("ascii")
+	return name
+
+
 def parse_binding(line, path, start, offset=0):
 	"""Validate the same marker grammar for a prefix probe and full source validation."""
 	match = _binding.match(line, start)
