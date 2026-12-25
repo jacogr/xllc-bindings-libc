@@ -256,8 +256,8 @@ def probe(clang, *, types=None, header_name="string.h", names=None):
 	return metadata, visible, addresses, ir
 
 
-def binding(path, *, declarations=None):
-	"""Read active declarations with xllc and retain original skip comments and exports."""
+def binding(path, *, declarations=None, contracts=None):
+	"""Read active source contracts separately from expanded physical declarations."""
 	xllc = XLLC
 	doc = json.loads(subprocess.check_output([xllc, "inspect", path, "--json"]))
 	if doc["edges"]:
@@ -286,6 +286,12 @@ def binding(path, *, declarations=None):
 			skips[match[1]] = match[2]
 	names = {item["name"] for item in doc["declarations"] if item["kind"] == "function"
 		and not item["definition"] and item["linkage"] == "external"}
+	if contracts is not None:
+		# Key by physical name until the public export mapping is validated.
+		for item in doc["declarations"]:
+			if item["name"] in names and (contract := SOURCE["ownership"](source, item)):
+				# Only the authored source can establish ownership.
+				contracts[item["name"]] = contract
 	if declarations is not None:
 		# Compare the active source spelling before offering annotation changes.
 		for item in doc["declarations"]:
@@ -465,6 +471,11 @@ def suggestions(report, types, addresses, expected, declarations):
 				reasons.append("binding conflicts with skip")
 			reasons.append(report["skipped"].get(name) or report["conflicts"][name])
 			continue
+		if bound and "ownership" in bound:
+			# Even a verified C prototype cannot authorize dropping a contract.
+			row.update(category="review", ownership=bound["ownership"])
+			reasons.append("preserve authored ownership")
+			continue
 		draft, predicted = candidate(symbol, types[name], reasons)
 		row.update(declaration=draft, predicted_signature=predicted)
 		for identity in HANDLES.values():
@@ -560,7 +571,8 @@ def source_matches(node, inspected):
 def prototype_matches(tree, item):
 	"""Check result, fixed arguments, access modes and the variadic boundary."""
 	args = item["parameters"]
-	return (tree["variadic"] == item["variadic"] and source_matches(tree["result"], item["return"])
+	# A generated C draft must never introduce result ownership either.
+	return (not item.get("owned") and tree["variadic"] == item["variadic"] and source_matches(tree["result"], item["return"])
 		and len(tree["parameters"]) == len(args) and all(arg["mode"] == "ordinary"
 			and source_matches(node, arg["type"]) for node, arg in zip(tree["parameters"], args)))
 
@@ -761,7 +773,8 @@ def audit(clang, path, *, suggest=False, header="string.h", sample=None):
 	names = PILOTS[header] if sample is None else sample[1]
 	types, declarations = ({}, {}) if suggest else (None, None)
 	host, visible, addresses, native = probe(clang, types=types, header_name=header, names=names)
-	public, skips, ir = binding(path, declarations=declarations)
+	contracts = {}
+	public, skips, ir = binding(path, declarations=declarations, contracts=contracts)
 	extended = header != "string.h"
 	expected, actual = signatures(native, extended=extended), signatures(ir, extended=extended)
 	bound, skipped, missing = {}, {}, []
@@ -790,6 +803,9 @@ def audit(clang, path, *, suggest=False, header="string.h", sample=None):
 				status = "verified"
 			bound[name] = dict(status=status, clang_symbol=target, binding_symbol=symbol,
 				clang_signature=want, binding_signature=got)
+			if symbol in contracts:
+				# Preserve authored evidence even when the physical ABI disagrees.
+				bound[name]["ownership"] = contracts[symbol]
 		elif name in skips:
 			# Preserve the reason for every intentional omission.
 			skipped[name] = skips[name]
@@ -863,6 +879,7 @@ def compare_pilots(reports):
 			if row["category"] == "missing" and row["verification"] == "verified" and name in report["missing"]}
 		common = verified if common is None else common & verified
 		targets[key] = dict(host=report["host"], counts=report["counts"], verified_missing=len(verified),
+			ownership={name: row["ownership"] for name, row in report["bound"].items() if "ownership" in row},
 			verified_names=sorted(name for name, _ in verified), skipped=report["skipped"],
 			annotations=sorted(name for name, row in rows.items() if row["category"] == "annotation"),
 			unchanged=sorted(name for name, row in rows.items() if row["category"] == "unchanged"),

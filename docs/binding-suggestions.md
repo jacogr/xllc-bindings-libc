@@ -9,6 +9,31 @@ This [development tool](https://github.com/jacogr/xllc/issues/482) builds on the
 
 [S1](https://github.com/jacogr/xllc/pull/496) delivered recursive Clang type recovery. Examples use the [Y9 spelling](https://github.com/jacogr/xllc/blob/90db590a8dc4c9e4901aefcc2077b3e47feba2b3/docs/callable-plan.md#y9-read-only-access). The [callback pilot](#callback-pilot) checks structural types before LLVM removes their annotations.
 
+## Authored ownership
+
+Use [nightly 0.0.261225.1848-140175a](https://github.com/jacogr/xllc/releases/tag/nightly-0.0.261225.1848-140175a)
+or later. The audit reads ownership from native `inspect` and compares the
+expanded LLVM declaration with Clang independently. A verified ABI says
+nothing about who must release a resource.
+
+For annotated functions, `bound[name].ownership` records the source declaration,
+owned result and failure sentinel when present, and consuming modes by
+one-based fixed parameter position. Unnamed arguments keep their slots.
+`--compare` retains this evidence per target. `--suggest` puts these functions
+in review with no replacement declaration. C types never establish ownership.
+
+The [interface fixture](../tests/fixtures/ownership.xlls) exercises pointer and
+integer failures, unconditional and conditional transfers, a consuming
+reference and opaque streams. The variadic `open` stays raw because this
+nightly requires a fixed declaration for a failure sentinel. These examples
+add no entries to the [header reference](bindings.md) or
+[native coverage](libc-coverage.md). Update both when shipping contracts.
+
+Before pinning an annotated catalogue, build the compiler from source with
+the candidate `BINDINGS_DIR` and run `make verify` in the compiler checkout.
+The Python bootstrap must translate the selected declarations to the same
+physical ABI. Use native XLLC for ownership checking and inspection.
+
 ## Review a draft
 
 ```sh

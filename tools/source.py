@@ -101,6 +101,23 @@ def pieces(source, start, end):
 	return parts
 
 
+def ownership(source, item):
+	"""Keep inspected ownership on its original declaration and fixed parameter slots."""
+	consumes = {str(slot): arg["mode"] for slot, arg in enumerate(item["parameters"], 1)
+		if arg["mode"].startswith("&owned")}
+	contract = {}
+	if item.get("owned"):
+		# An outcome alone does not establish an ownership contract.
+		contract.update({key: item[key] for key in ("owned", "failure_sentinel", "outcome") if key in item})
+	if consumes:
+		# The trailing ellipsis is not a parameter and has no ownership slot.
+		contract["parameters"] = consumes
+	if contract:
+		# Preserve spelling and aliases without reconstructing a declaration from C.
+		contract["declaration"] = source[slice(*item["range"])].decode()
+	return contract
+
+
 def decode_escape(match):
 	"""Decode a doubled backslash or two hexadecimal digits into a single byte."""
 	if match[1] == b"\\":

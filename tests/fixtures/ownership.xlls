@@ -1,0 +1,20 @@
+; Copyright (c) 2026 xllc contributors
+; SPDX-License-Identifier: MIT OR Apache-2.0
+
+&binding c <ownership.h>
+
+; Exercise source contracts independently of the shipped catalogue.
+declare &owned(failure = null) ptr @malloc(i64)
+declare void @free(&owned ptr)
+declare &owned(failure = -1) i32 @dup(i32)
+declare i32 @open(ptr, i32, ...)
+declare i32 @close(&owned i32)
+
+; A conditional transfer is distinct from an unconditional release.
+declare &owned(failure = null) ptr @resize_nonzero(&owned(success) ptr, i64)
+declare void @release_slot(&owned &ref i32)
+
+; Use opaque streams for a complete native pilot and comparison.
+%FILE = type opaque
+declare &owned(failure = null) ptr(%FILE) @tmpfile()
+declare i32 @fclose(&owned ptr(%FILE))

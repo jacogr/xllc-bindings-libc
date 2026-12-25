@@ -38,6 +38,7 @@ def measure(clang):
 		host = report["host"]
 		summary = dict(sample=sample, host={key: host[key] for key in ("target", "compiler", "sdk_or_libc", "flags")},
 			counts=report["counts"], bound=sorted(report["bound"]), skipped=report["skipped"],
+			ownership={name: row["ownership"] for name, row in report["bound"].items() if "ownership" in row},
 			unchanged=sorted(name for name, row in rows.items() if row["category"] == "unchanged"),
 			redirects={name: row["clang_symbol"] for name, row in rows.items() if row["clang_symbol"]
 				and AUDIT["linker_name"](row["clang_symbol"]) != AUDIT["linker_name"]("@" + name)},
