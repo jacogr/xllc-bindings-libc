@@ -451,7 +451,7 @@ def candidate(symbol, tree, reasons):
 	return f"declare {result} {symbol}({args})", f"{lowered}({abi})"
 
 
-def suggestions(report, types, addresses, expected, declarations):
+def suggestions(report, types, addresses, expected, declarations, contracts):
 	"""Classify reviewed names without changing the audit's shipped coverage counts."""
 	rows = {}
 	for name in types:
@@ -463,6 +463,9 @@ def suggestions(report, types, addresses, expected, declarations):
 		row = rows[name] = dict(clang_symbol=target, clang_signature=expected.get(target),
 			type=types[name], verification="unverified", declaration=None, predicted_signature=None,
 			current=declarations.get(symbol), reasons=reasons)
+		if symbol in contracts:
+			# Preserve the physical contract even for a skip or a renamed export.
+			row["ownership"] = contracts[symbol]
 		if name in report["skipped"] or name in report["conflicts"]:
 			# A conflict still fails the original audit. Never suggest replacing a skip.
 			row["category"] = "skipped"
@@ -471,9 +474,12 @@ def suggestions(report, types, addresses, expected, declarations):
 				reasons.append("binding conflicts with skip")
 			reasons.append(report["skipped"].get(name) or report["conflicts"][name])
 			continue
-		if bound and "ownership" in bound:
+		if not bound and symbol in declarations:
+			# An export can hide the public name while the physical declaration remains occupied.
+			reasons.append("physical declaration already exported under another name")
+		if "ownership" in row:
 			# Even a verified C prototype cannot authorize dropping a contract.
-			row.update(category="review", ownership=bound["ownership"])
+			row["category"] = "review"
 			reasons.append("preserve authored ownership")
 			continue
 		draft, predicted = candidate(symbol, types[name], reasons)
@@ -497,9 +503,6 @@ def suggestions(report, types, addresses, expected, declarations):
 		if name in ABI["END_POINTERS"].get(report["header"], ()):
 			# C char ** hides the read-only origin of the stored end pointer.
 			reasons.append("end pointer may alias protected input")
-		if not bound and symbol in declarations:
-			# An export can hide the public name while the physical declaration remains occupied.
-			reasons.append("physical declaration already exported under another name")
 		if bound and bound["status"] != "verified":
 			# Never present a disputed binding as an annotation-only improvement.
 			reasons.append("existing binding is not verified")
@@ -842,7 +845,7 @@ def audit(clang, path, *, suggest=False, header="string.h", sample=None):
 			verified=sum(row["status"] == "verified" for row in bound.values())))
 	if suggest:
 		# Reports on proposed declarations are independent of the bound verification count.
-		report["suggestions"] = suggestions(report, types, addresses, expected, declarations)
+		report["suggestions"] = suggestions(report, types, addresses, expected, declarations, contracts)
 		verify_suggestions(report, clang, native)
 	return report
 
@@ -879,7 +882,7 @@ def compare_pilots(reports):
 			if row["category"] == "missing" and row["verification"] == "verified" and name in report["missing"]}
 		common = verified if common is None else common & verified
 		targets[key] = dict(host=report["host"], counts=report["counts"], verified_missing=len(verified),
-			ownership={name: row["ownership"] for name, row in report["bound"].items() if "ownership" in row},
+			ownership={name: row["ownership"] for name, row in rows.items() if "ownership" in row},
 			verified_names=sorted(name for name, _ in verified), skipped=report["skipped"],
 			annotations=sorted(name for name, row in rows.items() if row["category"] == "annotation"),
 			unchanged=sorted(name for name, row in rows.items() if row["category"] == "unchanged"),

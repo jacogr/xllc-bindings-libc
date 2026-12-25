@@ -641,6 +641,19 @@ define i32 @example() {
 			self.assertNotIn("@strlen(", draft)
 			self.assertIn("already exported", draft)
 
+			# The public alias is outside the pilot, but the physical slot still consumes.
+			current = "declare i64 @strlen(&owned ptr)"
+			path.write_text(current + "\n&export @strlen as @length\n")
+			report = json.loads(self.command("--suggest", "--json", "--binding", path))
+			row = report["suggestions"]["strlen"]
+			self.assertEqual(row["category"], "review")
+			self.assertEqual(row["current"], current)
+			self.assertIsNone(row["declaration"])
+			self.assertIn("already exported", " ".join(row["reasons"]))
+			self.assertEqual(row["ownership"]["parameters"], {"1": "&owned"})
+			target = next(iter(AUDIT["compare_pilots"]([report])["targets"].values()))
+			self.assertEqual(target["ownership"]["strlen"], row["ownership"])
+
 	def test_selected_binding(self):
 		"""Leave explicit skips, matching declarations and stronger contracts alone."""
 		AUDIT["WORK"].mkdir(parents=True, exist_ok=True)
