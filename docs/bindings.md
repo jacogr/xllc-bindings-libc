@@ -64,7 +64,7 @@ Use `@strtol` or `@strtoll` for a signed `i64` result with an optional end point
 
 Use `@strtoul` or `@strtoull` for an unsigned result with the same input, end slot and base rules. LLVM represents the full unsigned range in `i64`. Use unsigned operations such as `icmp ult` for ordering, `udiv` for division and `urem` for the remainder.
 
-For floating conversions, `@atof` returns `double` without an end pointer. Use `@strtod` for `double` or `@strtof` for `float` with an optional end slot and no base argument. The same protection and lifetime rules apply to the suffix. The [long double ABI](https://github.com/jacogr/xllc/issues/589) varies across targets, so the catalogue omits `strtold`.
+For floating conversions, `@atof` returns `double` without an end pointer. Use `@strtod` for `double` or `@strtof` for `float` with an optional end slot and no base argument. The same protection and lifetime rules apply to the suffix. The [long double ABI](https://github.com/jacogr/xllc-bindings-libc/issues/8) varies across targets, so the catalogue omits `strtold`.
 
 For `<inttypes.h>`, use `@strtoimax` for signed `intmax_t` and `@strtoumax` for unsigned `uintmax_t`. Both use `i64` on the supported targets. The same end-slot and lifetime rules apply. A conversion can pass its protected suffix directly to the next conversion.
 

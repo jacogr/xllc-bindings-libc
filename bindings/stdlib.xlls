@@ -24,7 +24,7 @@ declare float @strtof(ptr(&const i8), ptr(ptr(&const i8)))
 ; Parse a C double with the same end-slot contract.
 declare double @strtod(ptr(&const i8), ptr(ptr(&const i8)))
 
-; @skip strtold — long double returns double on Darwin arm64, fp128 on Linux arm64 and x86_fp80 on Linux x86-64 (#589).
+; @skip strtold — long double returns double on Darwin arm64, fp128 on Linux arm64 and x86_fp80 on Linux x86-64 (#8).
 
 ; Parse a signed C long in the requested base.
 declare i64 @strtol(ptr(&const i8), ptr(ptr(&const i8)), i32)

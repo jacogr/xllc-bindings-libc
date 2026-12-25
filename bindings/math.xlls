@@ -339,65 +339,65 @@ declare double @nan(ptr(&const i8))
 ; Read a NUL-terminated tag for a float NaN.
 declare float @nanf(ptr(&const i8))
 
-; @skip sqrtl — long double argument and result ABIs differ by target (#589).
-; @skip fabsl — long double argument and result ABIs differ by target (#589).
-; @skip floorl — long double argument and result ABIs differ by target (#589).
-; @skip ceill — long double argument and result ABIs differ by target (#589).
-; @skip sinl — long double argument and result ABIs differ by target (#589).
-; @skip cosl — long double argument and result ABIs differ by target (#589).
-; @skip expl — long double argument and result ABIs differ by target (#589).
-; @skip logl — long double argument and result ABIs differ by target (#589).
-; @skip powl — long double argument and result ABIs differ by target (#589).
-; @skip hypotl — long double argument and result ABIs differ by target (#589).
-; @skip acosl — long double ABI varies by target (#589).
-; @skip asinl — long double ABI varies by target (#589).
-; @skip atanl — long double ABI varies by target (#589).
-; @skip atan2l — long double ABI varies by target (#589).
-; @skip tanl — long double ABI varies by target (#589).
-; @skip acoshl — long double ABI varies by target (#589).
-; @skip asinhl — long double ABI varies by target (#589).
-; @skip atanhl — long double ABI varies by target (#589).
-; @skip coshl — long double ABI varies by target (#589).
-; @skip sinhl — long double ABI varies by target (#589).
-; @skip tanhl — long double ABI varies by target (#589).
-; @skip exp2l — long double ABI varies by target (#589).
-; @skip expm1l — long double ABI varies by target (#589).
-; @skip log10l — long double ABI varies by target (#589).
-; @skip log1pl — long double ABI varies by target (#589).
-; @skip log2l — long double ABI varies by target (#589).
-; @skip logbl — long double ABI varies by target (#589).
-; @skip ilogbl — long double ABI varies by target (#589).
-; @skip ldexpl — long double ABI varies by target (#589).
-; @skip scalbnl — long double ABI varies by target (#589).
-; @skip scalblnl — long double ABI varies by target (#589).
-; @skip cbrtl — long double ABI varies by target (#589).
-; @skip erfl — long double ABI varies by target (#589).
-; @skip erfcl — long double ABI varies by target (#589).
-; @skip tgammal — long double ABI varies by target (#589).
-; @skip lgammal — long double ABI varies by target (#589).
-; @skip nearbyintl — long double ABI varies by target (#589).
-; @skip rintl — long double ABI varies by target (#589).
-; @skip lrintl — long double ABI varies by target (#589).
-; @skip llrintl — long double ABI varies by target (#589).
-; @skip roundl — long double ABI varies by target (#589).
-; @skip lroundl — long double ABI varies by target (#589).
-; @skip llroundl — long double ABI varies by target (#589).
-; @skip truncl — long double ABI varies by target (#589).
-; @skip fmodl — long double ABI varies by target (#589).
-; @skip remainderl — long double ABI varies by target (#589).
-; @skip copysignl — long double ABI varies by target (#589).
-; @skip nextafterl — long double ABI varies by target (#589).
-; @skip fdiml — long double ABI varies by target (#589).
-; @skip fmaxl — long double ABI varies by target (#589).
-; @skip fminl — long double ABI varies by target (#589).
-; @skip fmal — long double ABI varies by target (#589).
-; @skip frexpl — long double ABI varies by target (#589).
-; @skip modfl — long double value and output storage vary by target (#589).
-; @skip remquol — long double ABI varies by target (#589).
-; @skip nanl — long double result varies by target (#589).
-; @skip nexttoward — direction uses target-specific long double (#589).
-; @skip nexttowardf — direction uses target-specific long double (#589).
-; @skip nexttowardl — both arguments and the result use target-specific long double (#589).
+; @skip sqrtl — long double argument and result ABIs differ by target (#8).
+; @skip fabsl — long double argument and result ABIs differ by target (#8).
+; @skip floorl — long double argument and result ABIs differ by target (#8).
+; @skip ceill — long double argument and result ABIs differ by target (#8).
+; @skip sinl — long double argument and result ABIs differ by target (#8).
+; @skip cosl — long double argument and result ABIs differ by target (#8).
+; @skip expl — long double argument and result ABIs differ by target (#8).
+; @skip logl — long double argument and result ABIs differ by target (#8).
+; @skip powl — long double argument and result ABIs differ by target (#8).
+; @skip hypotl — long double argument and result ABIs differ by target (#8).
+; @skip acosl — long double ABI varies by target (#8).
+; @skip asinl — long double ABI varies by target (#8).
+; @skip atanl — long double ABI varies by target (#8).
+; @skip atan2l — long double ABI varies by target (#8).
+; @skip tanl — long double ABI varies by target (#8).
+; @skip acoshl — long double ABI varies by target (#8).
+; @skip asinhl — long double ABI varies by target (#8).
+; @skip atanhl — long double ABI varies by target (#8).
+; @skip coshl — long double ABI varies by target (#8).
+; @skip sinhl — long double ABI varies by target (#8).
+; @skip tanhl — long double ABI varies by target (#8).
+; @skip exp2l — long double ABI varies by target (#8).
+; @skip expm1l — long double ABI varies by target (#8).
+; @skip log10l — long double ABI varies by target (#8).
+; @skip log1pl — long double ABI varies by target (#8).
+; @skip log2l — long double ABI varies by target (#8).
+; @skip logbl — long double ABI varies by target (#8).
+; @skip ilogbl — long double ABI varies by target (#8).
+; @skip ldexpl — long double ABI varies by target (#8).
+; @skip scalbnl — long double ABI varies by target (#8).
+; @skip scalblnl — long double ABI varies by target (#8).
+; @skip cbrtl — long double ABI varies by target (#8).
+; @skip erfl — long double ABI varies by target (#8).
+; @skip erfcl — long double ABI varies by target (#8).
+; @skip tgammal — long double ABI varies by target (#8).
+; @skip lgammal — long double ABI varies by target (#8).
+; @skip nearbyintl — long double ABI varies by target (#8).
+; @skip rintl — long double ABI varies by target (#8).
+; @skip lrintl — long double ABI varies by target (#8).
+; @skip llrintl — long double ABI varies by target (#8).
+; @skip roundl — long double ABI varies by target (#8).
+; @skip lroundl — long double ABI varies by target (#8).
+; @skip llroundl — long double ABI varies by target (#8).
+; @skip truncl — long double ABI varies by target (#8).
+; @skip fmodl — long double ABI varies by target (#8).
+; @skip remainderl — long double ABI varies by target (#8).
+; @skip copysignl — long double ABI varies by target (#8).
+; @skip nextafterl — long double ABI varies by target (#8).
+; @skip fdiml — long double ABI varies by target (#8).
+; @skip fmaxl — long double ABI varies by target (#8).
+; @skip fminl — long double ABI varies by target (#8).
+; @skip fmal — long double ABI varies by target (#8).
+; @skip frexpl — long double ABI varies by target (#8).
+; @skip modfl — long double value and output storage vary by target (#8).
+; @skip remquol — long double ABI varies by target (#8).
+; @skip nanl — long double result varies by target (#8).
+; @skip nexttoward — direction uses target-specific long double (#8).
+; @skip nexttowardf — direction uses target-specific long double (#8).
+; @skip nexttowardl — both arguments and the result use target-specific long double (#8).
 
 ; @skip fpclassify — C macro dispatches on argument type, with no single portable prototype.
 ; @skip isfinite — C macro dispatches on argument type, with no single portable prototype.

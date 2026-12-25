@@ -17,13 +17,13 @@ declare i32 @fprintf(ptr(%FILE), ptr(&const i8), ...)
 declare i32 @snprintf(ptr(i8), i64, ptr(&const i8), ...)
 
 ; @skip sprintf — unbounded destination, deprecated by the Darwin SDK. Use snprintf.
-; @skip vprintf — target-specific va_list forwarding requires review (#601).
-; @skip vfprintf — target-specific va_list forwarding requires review (#601).
-; @skip vsnprintf — target-specific va_list forwarding requires review (#601).
-; @skip vsprintf — requires va_list forwarding (#601) and an unbounded destination.
-; @skip vscanf — target-specific va_list forwarding requires review (#601).
-; @skip vfscanf — target-specific va_list forwarding requires review (#601).
-; @skip vsscanf — target-specific va_list forwarding requires review (#601).
+; @skip vprintf — target-specific va_list forwarding requires review (#9).
+; @skip vfprintf — target-specific va_list forwarding requires review (#9).
+; @skip vsnprintf — target-specific va_list forwarding requires review (#9).
+; @skip vsprintf — requires va_list forwarding (#9) and an unbounded destination.
+; @skip vscanf — target-specific va_list forwarding requires review (#9).
+; @skip vfscanf — target-specific va_list forwarding requires review (#9).
+; @skip vsscanf — target-specific va_list forwarding requires review (#9).
 
 ; Print one informational message with a trailing newline on stdout.
 declare i32 @puts(ptr)

@@ -141,7 +141,7 @@ The [stdlib.h catalogue](../bindings/stdlib.xlls) exposes `atof` as `double(ptr)
 | Linux arm64, glibc 2.36 | Cross-target prototypes and consumer object references matched the public names. | `fp128` |
 | Linux x86-64, glibc 2.36 | Cross-target prototypes and consumer object references matched the public names. | `x86_fp80` |
 
-The two Linux return types require more than an OS guard. [Follow-up #589](https://github.com/jacogr/xllc/issues/589) records the address probes and required native confirmation. Keep the explicit skip until target selection and ABI support are resolved.
+The two Linux return types require more than an OS guard. [Follow-up #8](https://github.com/jacogr/xllc-bindings-libc/issues/8) records the address probes and required native confirmation. Keep the explicit skip until target selection and ABI support are resolved.
 
 ## B3 narrow characters
 
@@ -213,7 +213,7 @@ The [ordinary variadic bindings](bindings.md#installed-libc-bindings) add stream
 | Linux arm64, glibc 2.36 | Cross-target C prototypes and the Linux-selected XLLC object matched `fprintf`, `snprintf`, `__isoc99_scanf` and `__isoc99_fscanf`. |
 | Linux x86-64, glibc 2.36 | Independent cross-target probes and the XLLC object matched the same four symbols and variadic signatures. |
 
-The initial catalogue omits unbounded `sprintf` because the Darwin SDK deprecates it. This is a coverage choice. The seven `va_list` variants are deferred for a separate [argument forwarding review](https://github.com/jacogr/xllc/issues/601). Although all three profiles lower the final argument to a pointer, Linux arm64 copies a structure before forwarding it. Linux x86-64 adjusts an array parameter to a pointer and Darwin arm64 passes a pointer value.
+The initial catalogue omits unbounded `sprintf` because the Darwin SDK deprecates it. This is a coverage choice. The seven `va_list` variants are deferred for a separate [argument forwarding review](https://github.com/jacogr/xllc-bindings-libc/issues/9). Although all three profiles lower the final argument to a pointer, Linux arm64 copies a structure before forwarding it. Linux x86-64 adjusts an array parameter to a pointer and Darwin arm64 passes a pointer value.
 
 ## B5 scalar math
 
@@ -225,19 +225,19 @@ The [math.h bindings](bindings.md#installed-libc-bindings) use fixed scalar para
 | Linux arm64, glibc 2.36 | Cross-target prototypes and object references matched. The sysroot’s libm exports the reviewed functions. Link with `-lm`. |
 | Linux x86-64, glibc 2.36 | Independent cross-target probes and object references matched. The sysroot’s libm exports the reviewed functions. Link with `-lm`. |
 
-The corresponding long double functions use `double` on Darwin arm64, `fp128` on Linux arm64 and `x86_fp80` on Linux x86-64 for both arguments and results. The catalogue defers those signatures under [#589](https://github.com/jacogr/xllc/issues/589).
+The corresponding long double functions use `double` on Darwin arm64, `fp128` on Linux arm64 and `x86_fp80` on Linux x86-64 for both arguments and results. The catalogue defers those signatures under [#8](https://github.com/jacogr/xllc-bindings-libc/issues/8).
 
 ### Scalar operations and integer slots
 
 The same three profiles matched the scalar trigonometric, hyperbolic, exponential, rounding, remainder, special function and fused multiply-add declarations. C11 prototype probes checked the C integer types separately from their LLVM widths. The native Darwin consumer passed a runtime value through `fmaf`, `ilogbf`, `ldexp`, `llround` and `scalbln`. The Linux arm64 and x86-64 objects each retained all five references and the corresponding glibc 2.36 libraries exported the reviewed names.
 
-The [integer slots](bindings.md#installed-libc-bindings) keep their own widths when a function has an `f` suffix. The long double variants remain deferred under [#589](https://github.com/jacogr/xllc/issues/589), including operations that return an integer but take a long double parameter.
+The [integer slots](bindings.md#installed-libc-bindings) keep their own widths when a function has an `f` suffix. The long double variants remain deferred under [#8](https://github.com/jacogr/xllc-bindings-libc/issues/8), including operations that return an integer but take a long double parameter.
 
 ### Math pointer arguments and omissions
 
 The [pointer contracts](bindings.md#installed-libc-bindings) preserve the element type and access of each output slot and input tag. Native Darwin arm64 (Clang 22, SDK 27.2) linked and ran the eight pointer-based imports. Cross-target Linux arm64 and Linux x86-64 (glibc 2.36) each matched the C prototypes, retained all eight object references and exported the symbols from libm.
 
-Every `nexttoward` variant takes a `long double` direction, including `nexttowardf`. The direction lowers to `double` on Darwin arm64, `fp128` on Linux arm64 and `x86_fp80` on Linux x86-64. These calls join the long double variants deferred under [#589](https://github.com/jacogr/xllc/issues/589).
+Every `nexttoward` variant takes a `long double` direction, including `nexttowardf`. The direction lowers to `double` on Darwin arm64, `fp128` on Linux arm64 and `x86_fp80` on Linux x86-64. These calls join the long double variants deferred under [#8](https://github.com/jacogr/xllc-bindings-libc/issues/8).
 
 All three C11 profiles expose the classification and comparison operations as function-like macros. Their argument types select the operation. The catalogue records reasoned omissions, and the audit checks the preprocessor output for those names without treating them as callable symbols. The reviewed scope covers C11 real functions, excluding constants, types and host extensions.
 
@@ -281,7 +281,7 @@ mode. Long double has 53 significand bits on Darwin arm64, 113 on glibc arm64
 and 64 on glibc x86-64. In the same order, LDBL_DIG is 15, 33 and 18.
 LDBL_DECIMAL_DIG and DECIMAL_DIG are both 17, 36 and 21 respectively.
 These integers describe each platform’s default ABI. The binding defers
-[long double operands](https://github.com/jacogr/xllc/issues/589).
+[long double operands](https://github.com/jacogr/xllc-bindings-libc/issues/8).
 Both Linux profiles agree on the exponent limits, so existing OS guards
 suffice for those integers. All three profiles support subnormals.
 
@@ -402,7 +402,7 @@ field or incorrect stride changes the observed timestamps. The source checks
 preserve the nullable read-only timestamp pointer for `futimens` without
 setting the file times to the current time.
 
-The [stat layout review](https://github.com/jacogr/xllc/issues/631) tracks
+The [stat layout review](https://github.com/jacogr/xllc-bindings-libc/issues/10) tracks
 different Linux record sizes and field offsets. The
 [fixed argument review](https://github.com/jacogr/xllc/issues/632) tracks
 Darwin's `i16 zeroext` mode arguments and the `umask` return attribute.
