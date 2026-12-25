@@ -42,17 +42,17 @@ declare i64 @strtoull(ptr(&const i8), ptr(ptr(&const i8)), i32)
 ; Release the returned storage with free. Allocation failure returns null.
 declare ptr @aligned_alloc(i64, i64)
 
-; Allocate size_t bytes on either supported 64-bit host.
-declare ptr @malloc(i64)
+; A non-null result owns the requested storage.
+declare &owned(failure = null) ptr @malloc(i64)
 
-; Allocate cleared storage for a checked count and element size.
-declare ptr @calloc(i64, i64)
+; A non-null result owns cleared storage for count elements.
+declare &owned(failure = null) ptr @calloc(i64, i64)
 
-; Resize owned storage or allocate from null on a 64-bit host.
+; Keep raw resize unmanaged. A null result at size zero need not retain the input.
 declare ptr @realloc(ptr, i64)
 
-; Release one allocation, accepting null for empty containers.
-declare void @free(ptr)
+; Consume one allocation, accepting unmanaged null for empty containers.
+declare void @free(&owned ptr)
 
 ; Terminate normally with the supplied C int status.
 declare void @exit(i32)

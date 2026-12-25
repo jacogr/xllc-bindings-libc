@@ -1,0 +1,17 @@
+; Copyright (c) 2026 xllc contributors
+; SPDX-License-Identifier: MIT OR Apache-2.0
+
+&import <stdlib.h> { @malloc, @calloc, @free }
+
+; A managed acquisition cannot silently publish a nullable pointer.
+define ptr @unchecked() {
+	&ret @calloc(1, 8)
+}
+
+; The second release must observe the transfer to the first free.
+define i1 @twice() {
+	%item = &try @malloc(8)
+	@free(%item)
+	@free(%item)
+	&ret true
+}

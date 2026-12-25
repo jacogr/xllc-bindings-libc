@@ -139,6 +139,32 @@ The [inttypes.h catalogue](../bindings/inttypes.xlls) covers `strtoimax` and `st
 
 All three profiles lowered both prototypes to `i64(ptr, ptr, i32)`. The source checks protect the borrowed bytes independently of this ABI.
 
+### Heap ownership
+
+[LC2](https://github.com/jacogr/xllc-bindings-libc/issues/14) uses the
+[EO8 nightly](binding-suggestions.md#authored-ownership). The independent
+Clang address probes still compare all four physical heap prototypes.
+`make abi` also checks the inspected result sentinels, consuming `free`
+parameter and ordinary `realloc` inputs. It runs the [native caller](../tests/native/heap.xlls)
+and checks [rejected calls](../tests/native/heap_errors.xlls) for an unchecked
+allocation and a second release. The [nonzero replacement pilot](https://github.com/jacogr/xllc/issues/1040)
+can impose a size check that the raw C declaration cannot.
+
+Before [EO10](https://github.com/jacogr/xllc/issues/1041) updates the compiler
+pin, migrate [heap.zero](https://github.com/jacogr/xllc/blob/140175a/src/lib/heap.xlls#L17).
+At compiler revision `140175a` its direct return of `@calloc` fails native
+checking with `unchecked_result`. The bootstrap requires a fresh mutable
+local for the owning result. Keep the existing empty, alignment and overflow
+exits before acquisition. Check ownership through all four callers.
+
+- Index growth keeps the old table until rehash completes.
+- Pattern matching releases scratch after recording the match result.
+- Layout state and asset storage are published into emitter fields.
+  Preserve cleanup on both successful and failed emission.
+
+Repeat the compiler bootstrap, native check and fixpoint with the candidate
+`BINDINGS_DIR` before pinning. This catalogue change leaves that pin alone.
+
 ### Aligned allocation
 
 The Darwin arm64 SDK 27.2 declaration for `aligned_alloc` includes [LLVM’s `allocsize(1)` function attribute](https://llvm.org/docs/LangRef.html#function-attributes). It identifies the second argument as the byte count. The S6 audit withheld the draft because it could not interpret that attribute group. The audit now recognizes the single-index form for ABI comparison. It still checks calling conventions and parameter attributes and leaves unknown group facts unverified.

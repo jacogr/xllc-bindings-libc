@@ -1,0 +1,38 @@
+; Copyright (c) 2026 xllc contributors
+; SPDX-License-Identifier: MIT OR Apache-2.0
+
+&import <stdlib.h> { @malloc, @calloc, @realloc, @free }
+
+; The first allocation must also be released if the second one fails.
+define private i1 @checked() {
+	%first = &try @malloc(8)
+	&defer @free(%first)
+	%second = &try @calloc(2, 4)
+	&defer @free(%second)
+	%value = load i64, ptr %second
+	&ret icmp eq i64 %value, 0
+}
+
+; An unmanaged caller can still pass a plain allocation or null.
+define private void @release(ptr %allocation) {
+	@free(%allocation)
+	&ret
+}
+
+; Exercise raw LLVM allocation and explicit nonzero resize handling.
+define i32 @main() {
+	@release(null)
+	; A failed acquisition or nonzero byte fails the checked path.
+	&if !@checked() { &ret 1 }
+	%raw = call ptr @malloc(i64 8)
+	; A raw call exposes the C sentinel directly.
+	&if icmp eq ptr %raw, null { &ret 2 }
+	%next = @realloc(%raw, 16)
+	; Failure with a nonzero request leaves the original allocation live.
+	&if icmp eq ptr %next, null {
+		@release(%raw)
+		&ret 3
+	}
+	@release(%next)
+	&ret 0
+}

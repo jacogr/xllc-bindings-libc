@@ -56,6 +56,21 @@ On glibc Linux link with `xllc build main.xlls -I "${BINDINGS_DIR:-bindings}" -o
 
 Pass a NUL-terminated, nonempty name without `=` to `@unsetenv`. Removing an absent variable succeeds. Check for -1 on failure. Copy any borrowed `@getenv` values before changing the environment.
 
+In `<stdlib.h>`, managed calls to `@malloc` and `@calloc` return an owner on
+success and absence on null. Replace direct nullable assignments and returns
+with a checked acquisition. In a function returning a success flag, bind
+`%p = &try @malloc(8)` and register `&defer @free(%p)` before another fallible
+operation. The [heap consumer](../tests/native/heap.xlls) also checks cleared
+storage from `@calloc`. Release each owner once. `@free` consumes it even when
+the parameter has no name. Plain unmanaged allocation pointers and null
+remain accepted. Raw LLVM calls retain the physical pointer result.
+
+`@realloc` stays unmanaged. When resizing a live allocation, handle a zero
+request separately. A null result for size zero does not portably establish
+that the input is still live. For a checked nonzero byte count, keep the old
+pointer until success, then publish the returned pointer and capacity together.
+See the [migration checks](libc-coverage.md#heap-ownership).
+
 For `@aligned_alloc` in `<stdlib.h>`, pass the alignment first and the byte count second. Use an alignment supported by the host and a size that is an integral multiple of it. Both arguments are `size_t` (`i64`). Check for null before use and release the storage with `@free`. The [shared consumer](../tests/native/c_bindings.xlls) passes the result directly to `@free`.
 
 For `<stdlib.h>`, pass a NUL-terminated string with a representable decimal prefix to `@atoi` (signed `i32`), `@atol` or `@atoll` (signed `i64` on these targets). These calls provide no end pointer or reliable error indication.
