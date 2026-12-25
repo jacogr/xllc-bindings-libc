@@ -3,8 +3,8 @@
 
 &binding c <dirent.h>
 
-; Borrow the path and return a directory stream owned by the caller.
-declare ptr @opendir(ptr(&const i8))
+; Borrow the path. A non-null directory stream needs one close.
+declare &owned(failure = null) ptr @opendir(ptr(&const i8))
 ; Transfer the descriptor to the stream only on success.
 declare ptr @fdopendir(i32)
 ; Borrow the stream descriptor without closing it or moving its position.
@@ -19,8 +19,8 @@ declare void @rewinddir(ptr)
 declare i64 @telldir(ptr)
 ; Restore a position from telldir on the same stream before any rewind.
 declare void @seekdir(ptr, i64)
-; Release a directory stream even after a failed read.
-declare i32 @closedir(ptr)
+; Consume the directory stream regardless of the returned status.
+declare i32 @closedir(&owned ptr)
 
 ; @skip readdir_r — deprecated caller storage cannot accommodate every entry length.
 ; @skip scandir — allocated entry lists and callback signatures need separate ownership review.

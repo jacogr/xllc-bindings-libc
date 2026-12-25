@@ -31,8 +31,8 @@ declare i32 @puts(ptr)
 ; Address stderr by descriptor without depending on the host's FILE globals.
 declare i32 @dprintf(i32, ptr, ...)
 
-; Borrow the NUL-terminated path and mode when opening a stream.
-declare ptr(%FILE) @fopen(ptr(&const i8), ptr(&const i8))
+; Borrow the path and mode. A non-null stream needs one close.
+declare &owned(failure = null) ptr(%FILE) @fopen(ptr(&const i8), ptr(&const i8))
 
 ; Read up to count elements, returning the number completed.
 declare i64 @fread(ptr, i64, i64, ptr(%FILE))
@@ -64,8 +64,8 @@ declare void @clearerr(ptr(%FILE))
 ; Distinguish a read failure from ordinary end of file.
 declare i32 @ferror(ptr(%FILE))
 
-; Release the stream and report any pending close error.
-declare i32 @fclose(ptr(%FILE))
+; Consume the stream even when reporting a close error.
+declare i32 @fclose(&owned ptr(%FILE))
 
 ; Obtain an automatically removed binary update stream.
 declare ptr(%FILE) @tmpfile()

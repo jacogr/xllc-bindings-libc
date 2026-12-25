@@ -1,8 +1,8 @@
 ; Copyright (c) 2026 xllc contributors
 ; SPDX-License-Identifier: MIT OR Apache-2.0
 
-&import <dirent.h> { @opendir }
-&import <stdio.h> { %FILE, @fopen, @fwrite, @fread }
+&import <dirent.h> { @opendir, @closedir }
+&import <stdio.h> { %FILE, @fopen, @fclose, @fwrite, @fread }
 &import <stdlib.h> { @realpath }
 &import <string.h> { @memcpy, @strcmp, @strlen }
 
@@ -11,9 +11,11 @@
 define void @inputs(ptr(&const i8) %path, ptr(&const i8) %mode, ptr(&const) %src, ptr %dst, ptr(%FILE) %stream) {
 	@strlen(%path)
 	@strcmp(%path, %mode)
-	@opendir(%path)
+	; Protected inputs can still acquire a directory stream.
+	&if %dir = @opendir(%path) { @closedir(%dir) }
 	@realpath(%path, %dst)
-	@fopen(%path, %mode)
+	; A successful stream acquisition must be discharged.
+	&if %file = @fopen(%path, %mode) { @fclose(%file) }
 	@memcpy(%dst, %src, 1)
 	@fwrite(%src, 1, 1, %stream)
 	; A protected byte view also satisfies the opaque source contract directly.

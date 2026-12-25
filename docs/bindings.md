@@ -115,7 +115,9 @@ Both hosts use 64-bit `size_t`, `ssize_t`, `long` and `off_t`, 32-bit C `int` an
 
 Keep the `@fgetc` result as `i32` until checking for EOF. Use `@feof` and `@ferror` to distinguish end of file from an error. Pass a C `int` to `@fputc` before the stream argument. The [shared consumer](../tests/native/c_bindings.xlls) uses `@rewind` to switch from writing to reading. `@ftell` returns the signed C `long` position as `i64`. `@clearerr` clears the stream indicators.
 
-Stream operations use `ptr(%FILE)`. Importing `@tmpfile` and `@fclose` is enough to pass an inferred stream between them. Select `%FILE` too when writing the type explicitly, or use `ptr(io::%FILE)` with `&import <stdio.h> as io`. A known pointer to another named handle fails the stream argument check. `fopen` borrows its path and mode as `ptr(&const i8)`. `fwrite` reads from `ptr(&const)`. `fread` requires a writable `ptr` destination. The annotation preserves the C pointer ABI and carries no ownership policy. Check for null before using a newly opened stream and close it on every exit after a successful open.
+Stream operations use `ptr(%FILE)`. Importing `@tmpfile` and `@fclose` is enough to pass an inferred stream between them. Select `%FILE` too when writing the type explicitly, or use `ptr(io::%FILE)` with `&import <stdio.h> as io`. A known pointer to another named handle fails the stream argument check. `fopen` borrows its path and mode as `ptr(&const i8)`. `fwrite` reads from `ptr(&const)`. `fread` requires a writable `ptr` destination. These access annotations preserve the C pointer ABI.
+
+`@fopen` returns `&owned(failure = null) ptr(%FILE)`. Bind the stream on success and consume it once. `@fclose` consumes the stream even if it reports an error. Check its `i32` status separately and never retry with the same handle. The [caller fixture](../tests/native/streams.xlls) returns the status directly and reports acquisition failure on a separate path. `@tmpfile` still requires a manual null check.
 
 Pass `@fgets` a writable byte buffer, a positive `i32` capacity including room for the terminating NUL, and the stream. Keep the capacity within the allocation. Check the result for null before use. A successful call returns a writable pointer to the same buffer, which remains owned by the caller after the stream closes. `@fputs` accepts a read-only NUL-terminated string and leaves newline handling to the caller. For both functions keep the byte range separate from storage used by the stream to satisfy C `restrict`.
 
@@ -175,8 +177,9 @@ path in `%path`, import `@open`, `&O_RDONLY` and `&O_CLOEXEC` from `<fcntl.h>`.
 
 Add `&O_DIRECTORY` to require a directory and `&O_NOFOLLOW` to reject a
 symlink in the final path component. Import both from `<fcntl.h>`.
-Check for a negative result before using the descriptor. Close each successful
-open with `@close`. When using `&O_CREAT`, pass the mode as a third `i32`
+Check for `-1` before using the descriptor. Zero is valid. Close each successful
+open with `@close`. Both declarations retain manual ownership pending
+[variadic acquisition support](libc-coverage.md#variadic-open). When using `&O_CREAT`, pass the mode as a third `i32`
 operand even on Darwin arm64, where C promotes the narrower `mode_t`.
 Combine `&S_IRUSR` and `&S_IWUSR` for owner read and write permission.
 The process umask can remove requested permissions. Use `&O_EXCL` with
@@ -422,8 +425,11 @@ Import `&WEOF` from `<wctype.h>`.
 
 ### Directory streams
 
-Close each successful `@opendir` or `@fdopendir` with `@closedir`. A successful
-`@fdopendir` takes ownership of its descriptor. On failure the caller keeps it.
+`@opendir` returns `&owned(failure = null) ptr`. Only the successful branch
+owns the directory stream. Call `@closedir` exactly once and check its `i32`
+status separately. A close error still consumes the stream. A successful
+`@fdopendir` takes ownership of its descriptor. Check its result manually
+and pass a non-null stream to `@closedir`. On failure the caller keeps the descriptor.
 `@dirfd` borrows the descriptor. Leave closing and repositioning to the stream.
 
 Clear errno before `@readdir` to distinguish a null result at end of directory
