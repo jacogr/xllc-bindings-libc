@@ -101,6 +101,23 @@ def pieces(source, start, end):
 	return parts
 
 
+def ownership(source, item):
+	"""Keep inspected ownership on its original declaration and fixed parameter slots."""
+	consumes = {str(slot): arg["mode"] for slot, arg in enumerate(item["parameters"], 1)
+		if arg["mode"].startswith("&owned")}
+	contract = {}
+	if item.get("owned"):
+		# An outcome alone does not establish an ownership contract.
+		contract.update({key: item[key] for key in ("owned", "failure_sentinel", "outcome") if key in item})
+	if consumes:
+		# The trailing ellipsis is not a parameter and has no ownership slot.
+		contract["parameters"] = consumes
+	if contract:
+		# Preserve spelling and aliases without reconstructing a declaration from C.
+		contract["declaration"] = source[slice(*item["range"])].decode()
+	return contract
+
+
 def decode_escape(match):
 	"""Decode a doubled backslash or two hexadecimal digits into a single byte."""
 	if match[1] == b"\\":
@@ -112,6 +129,16 @@ def decode_escape(match):
 def decode_bytes(raw):
 	"""Decode LLVM byte escapes without interpreting the result as Unicode."""
 	return re.sub(rb"\\(\\|[0-9a-fA-F]{2})", decode_escape, raw)
+
+
+def identifier(name):
+	"""Resolve quoted LLVM names to the same simple identities as bare spellings."""
+	if name.startswith(('@"', '%"')):
+		# Keep non-identifier bytes and explicit linker prefixes in their LLVM form.
+		raw = decode_bytes(name[2:-1].encode())
+		if re.fullmatch(rb"[-a-zA-Z_.$][-\w.$]*", raw):
+			return name[0] + raw.decode("ascii")
+	return name
 
 
 def parse_binding(line, path, start, offset=0):

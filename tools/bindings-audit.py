@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / "build/bindings-audit"
 CATALOGUE = runpy.run_path(str(ROOT / "tools/bindings.py"))
 SOURCE = CATALOGUE["SOURCE"]
+identifier = SOURCE["identifier"]
 XLLC = CATALOGUE["XLLC"]
 selected_headers = CATALOGUE["selected_headers"]
 ABI = runpy.run_path(str(ROOT / "tools/binding_abi.py"))
@@ -256,8 +257,8 @@ def probe(clang, *, types=None, header_name="string.h", names=None):
 	return metadata, visible, addresses, ir
 
 
-def binding(path, *, declarations=None):
-	"""Read active declarations with xllc and retain original skip comments and exports."""
+def binding(path, *, declarations=None, contracts=None):
+	"""Read active source contracts separately from expanded physical declarations."""
 	xllc = XLLC
 	doc = json.loads(subprocess.check_output([xllc, "inspect", path, "--json"]))
 	if doc["edges"]:
@@ -286,24 +287,28 @@ def binding(path, *, declarations=None):
 			skips[match[1]] = match[2]
 	names = {item["name"] for item in doc["declarations"] if item["kind"] == "function"
 		and not item["definition"] and item["linkage"] == "external"}
+	if contracts is not None:
+		# Key by physical name until the public export mapping is validated.
+		for item in doc["declarations"]:
+			if item["name"] in names and (contract := SOURCE["ownership"](source, item)):
+				# Only the authored source can establish ownership.
+				contracts[identifier(item["name"])] = contract
 	if declarations is not None:
 		# Compare the active source spelling before offering annotation changes.
 		for item in doc["declarations"]:
 			# Inspect ranges are byte offsets in the standalone header.
-			identity = item["name"]
-			if identity.startswith('%"'):
-				# Use the LLVM byte decoder so quoted providers share the same identity.
-				key = SOURCE["decode_bytes"](identity[2:-1].encode())
-				identity = "%" + key.decode("utf-8", errors="surrogateescape")
+			identity = identifier(item["name"])
 			if identity in HANDLES.values() and item.get("rhs") != "opaque":
 				# A concrete or managed identity cannot be shared with a generated opaque provider.
 				declarations[identity] = source[slice(*item["range"])].decode()
 			if item["name"] in names:
 				# Retain the physical function spelling for source comparisons.
-				declarations[item["name"]] = source[slice(*item["range"])].decode()
-	renamed = {name.decode(): alias[1:].decode() for alias, name in exports.items()}
-	public = {renamed.get(name, name[1:]): name for name in names}
-	if len(renamed) != len(exports) or not renamed.keys() <= names or len(public) != len(names):
+				declarations[identity] = source[slice(*item["range"])].decode()
+	# Keep the original symbol for expanded IR while matching exports by LLVM identity.
+	physical = {identifier(name): name for name in names}
+	renamed = {identifier(name.decode()): alias[1:].decode() for alias, name in exports.items()}
+	public = {renamed.get(key, key[1:]): name for key, name in physical.items()}
+	if len(renamed) != len(exports) or not renamed.keys() <= physical.keys() or len(public) != len(names):
 		# Do not count duplicate physical aliases or overlapping public names twice.
 		raise ValueError("unresolved or conflicting export")
 	ir = subprocess.check_output([xllc, "expand", path], text=True)
@@ -445,18 +450,22 @@ def candidate(symbol, tree, reasons):
 	return f"declare {result} {symbol}({args})", f"{lowered}({abi})"
 
 
-def suggestions(report, types, addresses, expected, declarations):
+def suggestions(report, types, addresses, expected, declarations, contracts):
 	"""Classify reviewed names without changing the audit's shipped coverage counts."""
 	rows = {}
 	for name in types:
 		# Preserve evidence even when a deliberate omission prevents a draft.
 		bound = report["bound"].get(name)
 		symbol = bound["binding_symbol"] if bound else "@" + name
+		identity = identifier(symbol)
 		target = addresses.get(name)
 		reasons = []
 		row = rows[name] = dict(clang_symbol=target, clang_signature=expected.get(target),
 			type=types[name], verification="unverified", declaration=None, predicted_signature=None,
-			current=declarations.get(symbol), reasons=reasons)
+			current=declarations.get(identity), reasons=reasons)
+		if identity in contracts:
+			# Preserve the physical contract even for a skip or a renamed export.
+			row["ownership"] = contracts[identity]
 		if name in report["skipped"] or name in report["conflicts"]:
 			# A conflict still fails the original audit. Never suggest replacing a skip.
 			row["category"] = "skipped"
@@ -464,6 +473,14 @@ def suggestions(report, types, addresses, expected, declarations):
 				# Keep contradictions visible in the text output as well as the exit status.
 				reasons.append("binding conflicts with skip")
 			reasons.append(report["skipped"].get(name) or report["conflicts"][name])
+			continue
+		if not bound and identity in declarations:
+			# An export can hide the public name while the physical declaration remains occupied.
+			reasons.append("physical declaration already exported under another name")
+		if "ownership" in row:
+			# Even a verified C prototype cannot authorize dropping a contract.
+			row["category"] = "review"
+			reasons.append("preserve authored ownership")
 			continue
 		draft, predicted = candidate(symbol, types[name], reasons)
 		row.update(declaration=draft, predicted_signature=predicted)
@@ -486,9 +503,6 @@ def suggestions(report, types, addresses, expected, declarations):
 		if name in ABI["END_POINTERS"].get(report["header"], ()):
 			# C char ** hides the read-only origin of the stored end pointer.
 			reasons.append("end pointer may alias protected input")
-		if not bound and symbol in declarations:
-			# An export can hide the public name while the physical declaration remains occupied.
-			reasons.append("physical declaration already exported under another name")
 		if bound and bound["status"] != "verified":
 			# Never present a disputed binding as an annotation-only improvement.
 			reasons.append("existing binding is not verified")
@@ -560,7 +574,8 @@ def source_matches(node, inspected):
 def prototype_matches(tree, item):
 	"""Check result, fixed arguments, access modes and the variadic boundary."""
 	args = item["parameters"]
-	return (tree["variadic"] == item["variadic"] and source_matches(tree["result"], item["return"])
+	# A generated C draft must never introduce result ownership either.
+	return (not item.get("owned") and tree["variadic"] == item["variadic"] and source_matches(tree["result"], item["return"])
 		and len(tree["parameters"]) == len(args) and all(arg["mode"] == "ordinary"
 			and source_matches(node, arg["type"]) for node, arg in zip(tree["parameters"], args)))
 
@@ -761,7 +776,8 @@ def audit(clang, path, *, suggest=False, header="string.h", sample=None):
 	names = PILOTS[header] if sample is None else sample[1]
 	types, declarations = ({}, {}) if suggest else (None, None)
 	host, visible, addresses, native = probe(clang, types=types, header_name=header, names=names)
-	public, skips, ir = binding(path, declarations=declarations)
+	contracts = {}
+	public, skips, ir = binding(path, declarations=declarations, contracts=contracts)
 	extended = header != "string.h"
 	expected, actual = signatures(native, extended=extended), signatures(ir, extended=extended)
 	bound, skipped, missing = {}, {}, []
@@ -790,6 +806,9 @@ def audit(clang, path, *, suggest=False, header="string.h", sample=None):
 				status = "verified"
 			bound[name] = dict(status=status, clang_symbol=target, binding_symbol=symbol,
 				clang_signature=want, binding_signature=got)
+			if identifier(symbol) in contracts:
+				# Preserve authored evidence even when the physical ABI disagrees.
+				bound[name]["ownership"] = contracts[identifier(symbol)]
 		elif name in skips:
 			# Preserve the reason for every intentional omission.
 			skipped[name] = skips[name]
@@ -826,7 +845,7 @@ def audit(clang, path, *, suggest=False, header="string.h", sample=None):
 			verified=sum(row["status"] == "verified" for row in bound.values())))
 	if suggest:
 		# Reports on proposed declarations are independent of the bound verification count.
-		report["suggestions"] = suggestions(report, types, addresses, expected, declarations)
+		report["suggestions"] = suggestions(report, types, addresses, expected, declarations, contracts)
 		verify_suggestions(report, clang, native)
 	return report
 
@@ -863,6 +882,7 @@ def compare_pilots(reports):
 			if row["category"] == "missing" and row["verification"] == "verified" and name in report["missing"]}
 		common = verified if common is None else common & verified
 		targets[key] = dict(host=report["host"], counts=report["counts"], verified_missing=len(verified),
+			ownership={name: row["ownership"] for name, row in rows.items() if "ownership" in row},
 			verified_names=sorted(name for name, _ in verified), skipped=report["skipped"],
 			annotations=sorted(name for name, row in rows.items() if row["category"] == "annotation"),
 			unchanged=sorted(name for name, row in rows.items() if row["category"] == "unchanged"),

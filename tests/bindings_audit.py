@@ -440,6 +440,51 @@ class Suggestions(unittest.TestCase):
 		self.streams = Path(directory.name) / "stdio.xlls"
 		self.streams.write_text("%FILE = type opaque\ndeclare ptr(%FILE) @tmpfile()\ndeclare i32 @fclose(ptr(%FILE))\n")
 
+	def test_ownership(self):
+		"""Compare native prototypes while retaining source-only transfer semantics."""
+		path = Path(__file__).with_name("fixtures") / "ownership.xlls"
+		before = path.read_bytes()
+		contracts = {}
+		_, _, ir = AUDIT["binding"](path, contracts=contracts)
+		self.assertEqual(contracts["@resize_nonzero"]["parameters"], {"1": "&owned(success)"})
+		self.assertEqual(contracts["@release_slot"]["parameters"], {"1": "&owned &ref"})
+		self.assertEqual(contracts["@dup"]["failure_sentinel"], "-1")
+		self.assertEqual(contracts["@malloc"]["failure_sentinel"], "null")
+		self.assertNotIn("@open", contracts)
+		for header, names in (("stdlib.h", ["malloc", "free"]), ("unistd.h", ["dup", "close"]),
+				("fcntl.h", ["open"])):
+			# Get the fixed arguments and ellipsis independently from the host headers.
+			report = AUDIT["audit"](CLANG, path, header=header, sample=("ownership", names))
+			self.assertEqual(report["counts"]["verified"], len(names))
+			for name in names:
+				# Audit metadata must follow the physical symbol through expansion.
+				self.assertEqual(report["bound"][name].get("ownership"), contracts.get("@" + name))
+		self.assertIn("...", AUDIT["signatures"](ir, extended=True)["@open"])
+		for name in ("free", "close"):
+			# Consumption of unnamed pointer and integer arguments uses the same slot.
+			self.assertEqual(contracts["@" + name]["parameters"], {"1": "&owned"})
+
+		report = json.loads(self.command("--suggest", "--header", "stdio.h", "--json", "--binding", path))
+		target = next(iter(AUDIT["compare_pilots"]([report])["targets"].values()))
+		for name in ("tmpfile", "fclose"):
+			# Verified ABI evidence never permits an unowned replacement draft.
+			row = report["suggestions"][name]
+			self.assertEqual(report["bound"][name]["status"], "verified")
+			self.assertEqual(row["category"], "review")
+			self.assertIsNone(row["declaration"])
+			self.assertEqual(row["ownership"], target["ownership"][name])
+			self.assertEqual(row["current"], contracts["@" + name]["declaration"])
+		self.assertEqual(path.read_bytes(), before)
+
+	def test_owned_mismatch(self):
+		"""Retain the authored transfer even when Clang rejects the physical width."""
+		self.streams.write_text("declare i64 @fclose(&owned ptr)\n")
+		with self.assertRaises(subprocess.CalledProcessError) as error:
+			self.command("--header", "stdio.h", "--binding", self.streams)
+		row = json.loads(error.exception.output)["bound"]["fclose"]
+		self.assertEqual(row["status"], "mismatch")
+		self.assertEqual(row["ownership"]["parameters"], {"1": "&owned"})
+
 	def test_mismatch(self):
 		"""Reject an incorrect lowered signature even when its public name matches."""
 		self.strings.write_text("declare i32 @strlen(ptr)\n")
@@ -595,6 +640,33 @@ define i32 @example() {
 			draft = self.command("--suggest", "--binding", path)
 			self.assertNotIn("@strlen(", draft)
 			self.assertIn("already exported", draft)
+
+			# The public alias is outside the pilot, but the physical slot still consumes.
+			current = "declare i64 @strlen(&owned ptr)"
+			path.write_text(current + "\n&export @strlen as @length\n")
+			report = json.loads(self.command("--suggest", "--json", "--binding", path))
+			row = report["suggestions"]["strlen"]
+			self.assertEqual(row["category"], "review")
+			self.assertEqual(row["current"], current)
+			self.assertIsNone(row["declaration"])
+			self.assertIn("already exported", " ".join(row["reasons"]))
+			self.assertEqual(row["ownership"]["parameters"], {"1": "&owned"})
+			target = next(iter(AUDIT["compare_pilots"]([report])["targets"].values()))
+			self.assertEqual(target["ownership"]["strlen"], row["ownership"])
+
+	def test_quoted_owner(self):
+		"""Quoted and byte-escaped spellings occupy the same LLVM function."""
+		for symbol in ('@"strlen"', r'@"str\6Cen"'):
+			# Retain the original bytes for evidence and match the bare C spelling.
+			current = f"declare i64 {symbol}(&owned ptr)"
+			self.strings.write_text(current + "\n")
+			args = ("--suggest", "--binding", self.strings)
+			report = json.loads(self.command(*args, "--json"))
+			self.assertEqual(report["bound"]["strlen"]["status"], "verified")
+			row = report["suggestions"]["strlen"]
+			self.assertEqual(row["ownership"]["declaration"], current)
+			self.assertIsNone(row["declaration"])
+			self.assertNotIn("@strlen(", self.command(*args))
 
 	def test_selected_binding(self):
 		"""Leave explicit skips, matching declarations and stronger contracts alone."""
