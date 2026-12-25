@@ -83,7 +83,7 @@ declare i64 @wcstoll(ptr(&const i32), ptr(ptr(&const i32)), i32)
 declare i64 @wcstoul(ptr(&const i32), ptr(ptr(&const i32)), i32)
 ; Parse an unsigned long long using the supplied base.
 declare i64 @wcstoull(ptr(&const i32), ptr(ptr(&const i32)), i32)
-; @skip wcstold — long double returns double, fp128 or x86_fp80 by target (#589).
+; @skip wcstold — long double returns double, fp128 or x86_fp80 by target (#8).
 
 ; Convert one byte in the initial shift state or return WEOF.
 declare i32 @btowc(i32)
