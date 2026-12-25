@@ -237,6 +237,40 @@ The [S6 native jobs](binding-suggestions.md#results-at-2a15149) identified six c
 
 On all three targets `ftell` returns a signed 64-bit `long`. The byte operations and `feof` return C `int`. Both `clearerr` and `rewind` return `void`.
 
+### Stream and directory ownership
+
+[LC3](https://github.com/jacogr/xllc-bindings-libc/issues/15) annotates
+`fopen` and `opendir` with a null failure sentinel. The existing native
+header probes still check the direct pointer ABI and integer close results.
+The source checks require `ptr(%FILE)` for streams, `ptr` for directories
+and unconditional consumption by both close functions.
+
+The [host caller](../tests/native/streams.xlls) opens a readable file and
+a directory, returns each close status and rejects an absent child for
+both operations. The [retry case](../tests/native/stream_retry.xlls)
+must report `use_after_move` at the second close even on the error edge.
+The [directory consumer](../tests/native/c_bindings.xlls) closes the
+handle after a failed read as well as on success.
+
+#### Compiler adoption
+
+Building [xllc 140175a](https://github.com/jacogr/xllc/tree/140175a)
+with LC3 alone on LC1 stops at `src/lib/file.xlls:34` with
+`unchecked_result`. With LC2 and LC3 together the native build first
+rejects the `calloc` return in `src/lib/heap.xlls:17`. Bootstrap requires
+a fresh mutable local for the owning result in both builds. Before changing the pin,
+[EO10](https://github.com/jacogr/xllc/issues/1041) needs to migrate these
+callers and verify both stages.
+
+| Producer | Callers at 140175a |
+|---|---|
+| `fopen` | `file.read`, `file.write`, `registry.scan`, `link.invoke`, `link.run`, `check.discard`, `sidecar.probe` |
+| `opendir` | `directory.kind`, `directory.children` |
+
+Keep the directory owner live across the scan in `directory.kind` when
+the temporary path buffer leaves scope. Preserve the exclusive creation
+check in `sidecar.probe` and the existing close status checks.
+
 ### Stream buffers
 
 S6 withheld `fgets` and `fputs` for C `restrict`. The [buffer contracts](bindings.md#installed-libc-bindings) leave non-overlap and capacity with the caller. Source checks cover the writable input buffer and result of `fgets`, the protected string passed to `fputs` and both opaque stream arguments. The shared consumer reads into a separate buffer and passes the returned pointer to the scanner after closing the stream.
@@ -371,6 +405,16 @@ expressions. It also runs the original consumer in a child with a known
 umask. The consumer exclusively creates a file in the runner's private
 directory, writes a byte, closes, reopens without a mode, reads and closes.
 The runner removes the directory on exit.
+
+### Variadic open
+
+The failure sentinel for `open` is `-1`. Descriptor zero is valid.
+The existing [explicit variadic calls](bindings.md#installed-libc-bindings)
+exercise both argument counts. Compiler 140175a rejects an annotated
+variadic declaration with `invalid_owned_result`. Keep `open` and `close`
+unannotated until catalogue registration, ABI verification and an actual
+ownership-aware caller support the variadic interface together. A fixed
+declaration would lose the optional mode argument.
 
 ## B8 clocks
 

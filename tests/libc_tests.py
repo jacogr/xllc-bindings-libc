@@ -562,10 +562,11 @@ def check_binding_annotations(abi, functions):
 	for name, slot, spelling in (("opendir", 0, "ptr"), ("opendir", 1, "ptr(&const i8)"), ("fdopendir", 0, "ptr"),
 			("readdir", 0, "ptr(i8)"), ("readdir", 1, "ptr"), ("closedir", 1, "ptr"), ("dirfd", 1, "ptr"),
 			("rewinddir", 1, "ptr"), ("telldir", 1, "ptr"), ("seekdir", 1, "ptr")):
-		# Keep the original raw handles and byte-addressable borrowed entry.
+		# Only closedir consumes the raw handle. The entry stays borrowed.
 		item = functions[name]
 		arg = item["parameters"][slot - 1] if slot else None
-		if (arg and arg["mode"] != "ordinary") or (arg["type"] if arg else item["return"])["spelling"] != spelling:
+		mode = "&owned" if name == "closedir" else "ordinary"
+		if (arg and arg["mode"] != mode) or (arg["type"] if arg else item["return"])["spelling"] != spelling:
 			sys.exit(f"native_c_bindings: changed directory pointer for {name} slot {slot}")
 	# Clang checks pointer ABI but cannot see these pointees in opaque LLVM IR.
 	accessor = "__error" if sys.platform == "darwin" else "__errno_location"
@@ -583,6 +584,32 @@ def check_binding_annotations(abi, functions):
 		typ = item["return"] if not slot else item["parameters"][slot - 1]["type"]
 		if typ.get("spelling") != "ptr(%FILE)":
 			sys.exit(f"native_c_bindings: lost FILE identity for {name}")
+
+
+def check_stream_ownership(functions, driver, env, link, work):
+	"""Check the source obligations separately from the native ABI probes."""
+	for name in ("fopen", "opendir"):
+		# Only a non-null result establishes a cleanup obligation.
+		item = functions[name]
+		if not item.get("owned") or item.get("failure_sentinel") != "null" or item.get("outcome") != "optional":
+			sys.exit(f"native_c_bindings: changed acquisition contract for {name}")
+	for name in ("fclose", "closedir"):
+		# Consumption precedes the status check, including on error.
+		if functions[name]["parameters"][0]["mode"] != "&owned":
+			sys.exit(f"native_c_bindings: expected unconditional consumption by {name}")
+	bitcode = work / "streams.bc"
+	app = work / "streams"
+	subprocess.run([driver, "build", "tests/native/streams.xlls", *binding_args(), "-o", bitcode],
+		env=env, check=True, timeout=30)
+	subprocess.run([*link, bitcode, "-o", app], check=True, timeout=30)
+	subprocess.run([app, bitcode, work, work / "absent"], check=True, timeout=10)
+	retry = Path("tests/native/stream_retry.xlls")
+	result = subprocess.run([driver, "check", retry, *binding_args(), "--json"],
+		env=env, capture_output=True, timeout=15)
+	error = report(result, 1)["diagnostics"][0]
+	if error["code"] != "use_after_move" or error["location"]["range"][0] != retry.read_bytes().rindex(b"%file"):
+		# Reject the second close specifically, after the first reported failure.
+		sys.exit(f"native_c_bindings: wrong close retry diagnostic {error}")
 
 
 def check_byte_access(driver, env, clang):
@@ -879,6 +906,7 @@ def native_c_bindings():
 			check_heap_contracts(functions, env, link, work)
 			check_binding_annotations(abi, functions)
 			check_byte_access(driver, env, clang)
+			check_stream_ownership(functions, driver, env, link, work)
 			check_wide_annotations(abi, functions)
 			bad = work / "protected-match.xlls"
 			bad.write_text('&import <string.h> { @memchr, @memset }\n'

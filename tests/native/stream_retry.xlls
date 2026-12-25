@@ -1,0 +1,14 @@
+; Copyright (c) 2026 xllc contributors
+; SPDX-License-Identifier: MIT OR Apache-2.0
+
+&import <stdio.h> { @fopen, @fclose }
+
+; A close error still consumes the stream. Retrying must fail to compile.
+define void @retry(ptr(&const i8) %path) {
+	&if %file = @fopen(%path, &z"rb") {
+		%status = @fclose(%file)
+		; Losing the status check must never make this second close valid.
+		&if icmp ne i32 %status, 0 { @fclose(%file) }
+	}
+	&ret
+}

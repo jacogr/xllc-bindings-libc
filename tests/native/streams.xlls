@@ -1,0 +1,34 @@
+; Copyright (c) 2026 xllc contributors
+; SPDX-License-Identifier: MIT OR Apache-2.0
+
+&import <stdio.h> { @fopen, @fclose }
+&import <dirent.h> { @opendir, @closedir }
+
+; Keep acquisition failure distinct from the final close status.
+define internal i32 @stream(ptr(&const i8) %path) {
+	&if %file = @fopen(%path, &z"rb") {
+		&ret @fclose(%file)
+	}
+	&ret -2
+}
+
+; The raw directory pointer has the same lifetime as the typed file handle.
+define internal i32 @directory(ptr(&const i8) %path) {
+	&if %dir = @opendir(%path) {
+		&ret @closedir(%dir)
+	}
+	&ret -2
+}
+
+; The driver supplies a readable file, a directory and an absent child.
+define i32 @main(i32 %argc, ptr(ptr) %argv) {
+	; Never index a missing path.
+	&if icmp ne i32 %argc, 4 { &ret 1 }
+	; Successful opens must each yield the close status.
+	&if icmp ne i32 &(@stream(%argv[1])), 0 { &ret 2 }
+	&if icmp ne i32 &(@directory(%argv[2])), 0 { &ret 3 }
+	; Neither rejection should reach a close.
+	&if icmp ne i32 &(@stream(%argv[3])), -2 { &ret 4 }
+	&if icmp ne i32 &(@directory(%argv[3])), -2 { &ret 5 }
+	&ret 0
+}
