@@ -100,6 +100,34 @@ def binding_sdk_flags():
 	return ["-isysroot", sdk]
 
 
+def check_heap_contracts(functions, env, link, work):
+	"""Check managed callers and raw resize independently of native ABI equality."""
+	for name in ("malloc", "calloc"):
+		# A nullable C result becomes an owner only on the present branch.
+		item = functions[name]
+		if not item.get("owned") or item.get("failure_sentinel") != "null" or item.get("outcome") != "optional":
+			sys.exit(f"native_c_bindings: lost checked heap acquisition for {name}")
+	if functions["free"]["parameters"][0]["mode"] != "&owned":
+		# The release consumes unconditionally, even without a parameter name.
+		sys.exit("native_c_bindings: lost consuming free")
+	resize = functions["realloc"]
+	if resize.get("owned") or resize.get("outcome") or any(p["mode"] != "ordinary" for p in resize["parameters"]):
+		# Zero-size resize has no portable success-only transfer contract.
+		sys.exit("native_c_bindings: realloc must remain unmanaged")
+	subprocess.run([driver, "build", "tests/native/heap.xlls", *binding_args(), "-o", work / "heap.bc"],
+		env=env, check=True, timeout=30)
+	subprocess.run([*link, work / "heap.bc", "-o", work / "heap"], check=True, timeout=30)
+	subprocess.run([work / "heap"], check=True, timeout=15)
+	path = Path("tests/native/heap_errors.xlls")
+	result = subprocess.run([driver, "check", path, *binding_args(), "--json"],
+		env=env, capture_output=True, timeout=30)
+	source = path.read_bytes()
+	errors = [(error["code"], selected(source, error["location"])) for error in report(result, 1)["diagnostics"]]
+	if errors != [("unchecked_result", "@calloc"), ("use_after_move", "%item")]:
+		# Require both failures at the intended operands.
+		sys.exit(f"native_c_bindings: wrong heap diagnostics {errors}")
+
+
 def check_binding_abi(abi, clang, reviewed, expanded):
 	"""Check physical symbols and lowered prototypes against the native C headers."""
 	flags = [*binding_sdk_flags(), "-std=c11", "-O0", "-fno-builtin", "-S", "-emit-llvm", "-x", "c", "-", "-o", "-"]
@@ -848,6 +876,7 @@ def native_c_bindings():
 			for public, physical in reviewed["stdio.h"].items():
 				# Check scanner permissions by public name even on glibc redirects.
 				functions[public] = functions[physical[1:]]
+			check_heap_contracts(functions, env, link, work)
 			check_binding_annotations(abi, functions)
 			check_byte_access(driver, env, clang)
 			check_wide_annotations(abi, functions)
