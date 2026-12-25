@@ -1,0 +1,24 @@
+; Copyright (c) 2026 xllc contributors
+; SPDX-License-Identifier: MIT OR Apache-2.0
+
+&import <dirent.h> { @opendir }
+&import <stdio.h> { %FILE, @fopen, @fwrite, @fread }
+&import <stdlib.h> { @realpath }
+&import <string.h> { @memcpy, @strcmp, @strlen }
+
+; Compile only. Exercise protected string and buffer arguments independently
+; of the writable destination and the mutable stream.
+define void @inputs(ptr(&const i8) %path, ptr(&const i8) %mode, ptr(&const) %src, ptr %dst, ptr(%FILE) %stream) {
+	@strlen(%path)
+	@strcmp(%path, %mode)
+	@opendir(%path)
+	@realpath(%path, %dst)
+	@fopen(%path, %mode)
+	@memcpy(%dst, %src, 1)
+	@fwrite(%src, 1, 1, %stream)
+	; A protected byte view also satisfies the opaque source contract directly.
+	@memcpy(%dst, %path, 1)
+	@fwrite(%path, 1, 1, %stream)
+	@fread(%dst, 1, 1, %stream)
+	&ret
+}

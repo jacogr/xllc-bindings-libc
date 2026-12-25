@@ -31,14 +31,14 @@ declare i32 @puts(ptr)
 ; Address stderr by descriptor without depending on the host's FILE globals.
 declare i32 @dprintf(i32, ptr, ...)
 
-; Open a NUL-terminated path with the requested stdio mode.
-declare ptr(%FILE) @fopen(ptr, ptr)
+; Borrow the NUL-terminated path and mode when opening a stream.
+declare ptr(%FILE) @fopen(ptr(&const i8), ptr(&const i8))
 
 ; Read up to count elements, returning the number completed.
 declare i64 @fread(ptr, i64, i64, ptr(%FILE))
 
-; Write up to count elements, returning the number completed.
-declare i64 @fwrite(ptr, i64, i64, ptr(%FILE))
+; Write from a read-only buffer, returning the number of complete elements.
+declare i64 @fwrite(ptr(&const), i64, i64, ptr(%FILE))
 
 ; Keep both buffers disjoint from stream storage as required by C restrict.
 

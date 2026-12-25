@@ -63,8 +63,8 @@ declare ptr(i8) @getenv(ptr)
 ; Remove a named environment variable. Return zero on success or -1 on error.
 declare i32 @unsetenv(ptr(&const i8))
 
-; Resolve a POSIX path, allocating the canonical spelling for a null destination.
-declare ptr @realpath(ptr, ptr)
+; Resolve a borrowed POSIX path, allocating the canonical spelling for a null destination.
+declare ptr @realpath(ptr(&const i8), ptr)
 
 ; Replace a trailing XXXXXX in a writable template and open the new private file.
 declare i32 @mkstemp(ptr)

@@ -521,7 +521,17 @@ def check_binding_annotations(abi, functions):
 		arg = functions[name]["parameters"][slot]
 		if arg["mode"] != "ordinary" or arg["type"]["spelling"] != spelling:
 			sys.exit(f"native_c_bindings: changed timestamp argument for {name} slot {slot}")
-	for name, slot, spelling in (("opendir", 0, "ptr"), ("opendir", 1, "ptr"), ("fdopendir", 0, "ptr"),
+	# Distinguish borrowed C strings from opaque buffer inputs and keep the
+	# caller's realpath destination writable. Slot numbers start at one.
+	for name, slot, spelling in (
+			("memcpy", 2, "ptr(&const)"), ("fwrite", 1, "ptr(&const)"),
+			("strlen", 1, "ptr(&const i8)"), ("strcmp", 1, "ptr(&const i8)"), ("strcmp", 2, "ptr(&const i8)"),
+			("fopen", 1, "ptr(&const i8)"), ("fopen", 2, "ptr(&const i8)"),
+			("realpath", 1, "ptr(&const i8)"), ("realpath", 2, "ptr")):
+		arg = functions[name]["parameters"][slot - 1]
+		if arg["mode"] != "ordinary" or arg["type"]["spelling"] != spelling:
+			sys.exit(f"native_c_bindings: changed byte pointer for {name} slot {slot}")
+	for name, slot, spelling in (("opendir", 0, "ptr"), ("opendir", 1, "ptr(&const i8)"), ("fdopendir", 0, "ptr"),
 			("readdir", 0, "ptr(i8)"), ("readdir", 1, "ptr"), ("closedir", 1, "ptr"), ("dirfd", 1, "ptr"),
 			("rewinddir", 1, "ptr"), ("telldir", 1, "ptr"), ("seekdir", 1, "ptr")):
 		# Keep the original raw handles and byte-addressable borrowed entry.
@@ -545,6 +555,22 @@ def check_binding_annotations(abi, functions):
 		typ = item["return"] if not slot else item["parameters"][slot - 1]["type"]
 		if typ.get("spelling") != "ptr(%FILE)":
 			sys.exit(f"native_c_bindings: lost FILE identity for {name}")
+
+
+def check_byte_access(driver, env, clang):
+	"""Check native qualifiers and the managed calls erased to opaque pointers."""
+	subprocess.run([*clang, *binding_sdk_flags(), "-std=c11", "-fno-builtin", "-fsyntax-only",
+		"tests/native/readonly.c"], check=True, timeout=30)
+	subprocess.run([driver, "check", "tests/native/readonly.xlls", *binding_args()],
+		env=env, check=True, timeout=30)
+	outputs = Path("tests/native/readonly_outputs.xlls")
+	result = subprocess.run([driver, "check", outputs, *binding_args(), "--json"],
+		env=env, capture_output=True, timeout=30)
+	source = outputs.read_bytes()
+	errors = [(error["code"], selected(source, error["location"])) for error in report(result, 1)["diagnostics"]]
+	# A different failing argument must not mask acceptance of a protected destination.
+	if errors != [("argument_type_mismatch", dst) for dst in ("%copy_dst", "%read_dst", "%path_dst")]:
+		sys.exit(f"native_c_bindings: wrong protected destination diagnostics {errors}")
 
 
 def native_c_bindings():
@@ -823,6 +849,7 @@ def native_c_bindings():
 				# Check scanner permissions by public name even on glibc redirects.
 				functions[public] = functions[physical[1:]]
 			check_binding_annotations(abi, functions)
+			check_byte_access(driver, env, clang)
 			check_wide_annotations(abi, functions)
 			bad = work / "protected-match.xlls"
 			bad.write_text('&import <string.h> { @memchr, @memset }\n'

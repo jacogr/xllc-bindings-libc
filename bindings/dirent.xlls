@@ -3,8 +3,8 @@
 
 &binding c <dirent.h>
 
-; Open a directory stream owned by the caller.
-declare ptr @opendir(ptr)
+; Borrow the path and return a directory stream owned by the caller.
+declare ptr @opendir(ptr(&const i8))
 ; Transfer the descriptor to the stream only on success.
 declare ptr @fdopendir(i32)
 ; Borrow the stream descriptor without closing it or moving its position.
