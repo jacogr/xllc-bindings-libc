@@ -1,0 +1,24 @@
+; Copyright (c) 2026 xllc contributors
+; SPDX-License-Identifier: MIT OR Apache-2.0
+
+&import <stdio.h> { %FILE, @fread }
+&import <stdlib.h> { @realpath }
+&import <string.h> { @memcpy }
+
+; Copying may borrow the source but must write to the destination.
+define void @copy(ptr(&const i8) %copy_dst, ptr %src) {
+	@memcpy(%copy_dst, %src, 1)
+	&ret
+}
+
+; An opaque protected buffer cannot receive stream data.
+define void @read_bytes(ptr(&const) %read_dst, ptr(%FILE) %stream) {
+	@fread(%read_dst, 1, 1, %stream)
+	&ret
+}
+
+; A non-null caller-supplied result buffer must remain writable.
+define void @resolve(ptr(&const i8) %path, ptr(&const i8) %path_dst) {
+	@realpath(%path, %path_dst)
+	&ret
+}

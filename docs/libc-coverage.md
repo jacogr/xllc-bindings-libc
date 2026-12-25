@@ -61,6 +61,20 @@ The [three-host measurement](binding-suggestions.md#results-at-2a15149) supports
 - For B2, review the three simple integer conversions separately from end pointers and signedness. Obtain Darwin ABI evidence for `aligned_alloc` before adoption. Keep floating conversions and `inttypes.h` separate.
 - Review `qsort` with element relocation and comparator requirements. Resolve `bsearch` result access independently. Neither callback belongs in the B2 conversion counts.
 
+## Read-only inputs used by the compiler
+
+`make abi` checks the [C header types](../tests/native/readonly.c) before
+LLVM erases pointer qualifiers. The [compile-only consumer](../tests/native/readonly.xlls)
+passes protected strings to `strlen`, `strcmp`, `opendir`, `realpath` and
+`fopen`, and protected buffers to `memcpy` and `fwrite`. The catalogue
+checker distinguishes `const char *` from `const void *` and preserves the
+stream and directory handle types.
+
+The [negative consumer](../tests/native/readonly_outputs.xlls) must fail
+on each protected destination passed to `memcpy`, `fread` and `realpath`.
+The checker verifies the diagnostic code and the rejected operand for
+each call.
+
 ## B1 common string functions
 
 The [S6 native jobs](binding-suggestions.md#results-at-2a15149) independently verified the same physical names and lowered signatures for `strcoll`, `strcspn`, `strerror`, `strncmp` and `strspn` on Darwin arm64, glibc Linux arm64 and glibc Linux x86-64. The existing [native ABI check](#b0-pilot-for-stringh) covers the maintained declarations. All three profiles agree without a guard.
