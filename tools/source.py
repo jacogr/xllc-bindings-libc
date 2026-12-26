@@ -174,17 +174,20 @@ def binding_identity(source, path):
 	return identity
 
 
-def export_name(source, first, last, path, exports):
-	"""Collect an active physical-to-public mapping without changing its declaration."""
+def function_alias(source, first, last, path, aliases):
+	"""Record a managed global alias without confusing it with native LLVM storage."""
 	parts = [source[part] for part in pieces(source, first.stop, last.stop)]
-	if (len(parts) != 3 or parts[1] != b"as" or not parts[0].startswith(b"@")
-			or not _selection.fullmatch(parts[0]) or not re.fullmatch(rb"@[a-zA-Z_]\w*", parts[2])):
-		# Only the controlled global export syntax is supported.
-		raise ValueError(f"{path}: invalid export at byte {first.start}")
-	physical, _, public = parts
-	if exports.setdefault(public, physical) != physical:
-		# One active public name must have a single physical spelling.
-		raise ValueError(f"{path}: conflicting export for {public!r}")
+	if parts[:2] != [b"=", b"&alias"]:
+		# Ordinary globals and native aliases have no managed mapping.
+		return
+	if len(parts) != 3 or not parts[2].startswith(b"@") or not _selection.fullmatch(parts[2]):
+		# A catalogue alias names exactly one physical function.
+		raise ValueError(f"{path}: invalid function alias at byte {first.start}")
+	public = identifier(source[first].decode())[1:]
+	physical = identifier(parts[2].decode())
+	if aliases.setdefault(public, physical) != physical:
+		# Repetition is harmless only for the same target.
+		raise ValueError(f"{path}: conflicting function alias for {public!r}")
 
 
 def native_profile():

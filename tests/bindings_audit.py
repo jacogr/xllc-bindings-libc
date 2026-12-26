@@ -624,32 +624,33 @@ define i32 @example() {
 			self.assertIn("stale skip old_name", error.exception.output)
 			self.assertNotIn("@strlen(", error.exception.output)
 
-	def test_export_collision(self):
-		"""Do not redeclare a physical function already exported under another public name."""
+	def test_additive_aliases(self):
+		"""Additional names leave the physical declaration and ownership visible."""
 		AUDIT["WORK"].mkdir(parents=True, exist_ok=True)
 		with tempfile.TemporaryDirectory(dir=AUDIT["WORK"]) as directory:
 			path = Path(directory) / "alias.xlls"
 			current = "declare i64 @strlen(ptr(i8))"
-			path.write_text(current + "\n&export @strlen as @length\n")
+			path.write_text(current + "\n@length = &alias @strlen\n@size = &alias @strlen\n")
+			self.assertEqual(AUDIT["binding"](path)[0], {"strlen": "@strlen", "length": "@strlen", "size": "@strlen"})
 			report = json.loads(self.command("--suggest", "--json", "--binding", path))
-			self.assertIn("strlen", report["missing"])
+			self.assertEqual(report["bound"]["strlen"]["status"], "verified")
 			row = report["suggestions"]["strlen"]
 			self.assertEqual(row["category"], "review")
 			self.assertEqual(row["current"], current)
-			self.assertIn("already exported", " ".join(row["reasons"]))
+			self.assertIn("preserve existing source annotations", row["reasons"])
 			draft = self.command("--suggest", "--binding", path)
 			self.assertNotIn("@strlen(", draft)
-			self.assertIn("already exported", draft)
+			self.assertIn("preserve existing source annotations", draft)
 
 			# The public alias is outside the pilot, but the physical slot still consumes.
 			current = "declare i64 @strlen(&owned ptr)"
-			path.write_text(current + "\n&export @strlen as @length\n")
+			path.write_text(current + "\n@length = &alias @strlen\n@size = &alias @strlen\n")
 			report = json.loads(self.command("--suggest", "--json", "--binding", path))
 			row = report["suggestions"]["strlen"]
 			self.assertEqual(row["category"], "review")
 			self.assertEqual(row["current"], current)
 			self.assertIsNone(row["declaration"])
-			self.assertIn("already exported", " ".join(row["reasons"]))
+			self.assertIn("preserve authored ownership", row["reasons"])
 			self.assertEqual(row["ownership"]["parameters"], {"1": "&owned"})
 			target = next(iter(AUDIT["compare_pilots"]([report])["targets"].values()))
 			self.assertEqual(target["ownership"]["strlen"], row["ownership"])

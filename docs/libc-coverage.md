@@ -43,7 +43,7 @@ Check Darwin arm64, Linux arm64 with glibc and Linux x86-64 with glibc independe
 | Finding | Action |
 |---|---|
 | Same symbol and lowered ABI | Share one declaration. |
-| Same contract, different symbol | Select the physical declaration with an OS guard and expose the common spelling through `&export`. |
+| Same contract, different symbol | Select the physical declaration with an OS guard and add the common name with `@portable = &alias @physical`. Both names select one LLVM declaration. |
 | Different constant values | Guard the values in the header. Check each against a native probe. |
 | Different semantics under one spelling | Choose and document the supported interface or record the omission. An alias cannot reconcile incompatible contracts. |
 | Platform-only entry | Expose it only where supported. Document its availability. |

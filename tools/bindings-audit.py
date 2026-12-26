@@ -265,13 +265,13 @@ def binding(path, *, declarations=None, contracts=None):
 		# The pilot expects a self-contained header, with no imported declarations.
 		raise ValueError("expected a standalone binding")
 	source = path.read_bytes()
-	exports, skips = {}, {}
+	aliases, skips = {}, {}
 	for start, end in SOURCE["selected_ranges"](source, path, SOURCE["native_profile"]()):
 		# Inactive branches cannot contribute skip reasons or physical aliases.
 		for first, last in SOURCE["boundaries"](source, start, end, b"\n"):
 			# Use the validated catalogue mapping.
-			if source[first] == b"&export":
-				SOURCE["export_name"](source, first, last, path, exports)
+			if source[first].startswith(b"@"):
+				SOURCE["function_alias"](source, first, last, path, aliases)
 		for token in SOURCE["_atom"].finditer(source, start, end):
 			# Multiline LLVM quotes can contain text that looks like a skip comment.
 			if not token[0].startswith(b"; @skip "):
@@ -306,11 +306,12 @@ def binding(path, *, declarations=None, contracts=None):
 				declarations[identity] = source[slice(*item["range"])].decode()
 	# Keep the original symbol for expanded IR while matching exports by LLVM identity.
 	physical = {identifier(name): name for name in names}
-	renamed = {identifier(name.decode()): alias[1:].decode() for alias, name in exports.items()}
-	public = {renamed.get(key, key[1:]): name for key, name in physical.items()}
-	if len(renamed) != len(exports) or not renamed.keys() <= physical.keys() or len(public) != len(names):
-		# Do not count duplicate physical aliases or overlapping public names twice.
-		raise ValueError("unresolved or conflicting export")
+	public = {key[1:]: name for key, name in physical.items()}
+	for alias, target in aliases.items():
+		# Consult only physical declarations so aliases cannot form chains.
+		if target not in physical or alias in public:
+			raise ValueError("unresolved or conflicting function alias")
+		public[alias] = physical[target]
 	ir = subprocess.check_output([xllc, "expand", path], text=True)
 	return public, skips, ir
 
@@ -464,7 +465,7 @@ def suggestions(report, types, addresses, expected, declarations, contracts):
 			type=types[name], verification="unverified", declaration=None, predicted_signature=None,
 			current=declarations.get(identity), reasons=reasons)
 		if identity in contracts:
-			# Preserve the physical contract even for a skip or a renamed export.
+			# Preserve the physical contract even for a skip or an additional alias.
 			row["ownership"] = contracts[identity]
 		if name in report["skipped"] or name in report["conflicts"]:
 			# A conflict still fails the original audit. Never suggest replacing a skip.
@@ -474,9 +475,6 @@ def suggestions(report, types, addresses, expected, declarations, contracts):
 				reasons.append("binding conflicts with skip")
 			reasons.append(report["skipped"].get(name) or report["conflicts"][name])
 			continue
-		if not bound and identity in declarations:
-			# An export can hide the public name while the physical declaration remains occupied.
-			reasons.append("physical declaration already exported under another name")
 		if "ownership" in row:
 			# Even a verified C prototype cannot authorize dropping a contract.
 			row["category"] = "review"
