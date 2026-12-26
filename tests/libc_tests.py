@@ -553,6 +553,7 @@ def check_binding_annotations(abi, functions):
 	# caller's realpath destination writable. Slot numbers start at one.
 	for name, slot, spelling in (
 			("memcpy", 2, "ptr(&const)"), ("fwrite", 1, "ptr(&const)"),
+			("write", 2, "ptr(&const)"), ("read", 2, "ptr"),
 			("strlen", 1, "ptr(&const i8)"), ("strcmp", 1, "ptr(&const i8)"), ("strcmp", 2, "ptr(&const i8)"),
 			("fopen", 1, "ptr(&const i8)"), ("fopen", 2, "ptr(&const i8)"),
 			("realpath", 1, "ptr(&const i8)"), ("realpath", 2, "ptr")):
@@ -624,7 +625,7 @@ def check_byte_access(driver, env, clang):
 	source = outputs.read_bytes()
 	errors = [(error["code"], selected(source, error["location"])) for error in report(result, 1)["diagnostics"]]
 	# A different failing argument must not mask acceptance of a protected destination.
-	if errors != [("argument_type_mismatch", dst) for dst in ("%copy_dst", "%read_dst", "%path_dst")]:
+	if errors != [("argument_type_mismatch", dst) for dst in ("%copy_dst", "%read_dst", "%path_dst", "%fd_dst")]:
 		sys.exit(f"native_c_bindings: wrong protected destination diagnostics {errors}")
 
 

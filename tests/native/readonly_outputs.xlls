@@ -4,6 +4,7 @@
 &import <stdio.h> { %FILE, @fread }
 &import <stdlib.h> { @realpath }
 &import <string.h> { @memcpy }
+&import <unistd.h> { @read }
 
 ; Copying may borrow the source but must write to the destination.
 define void @copy(ptr(&const i8) %copy_dst, ptr %src) {
@@ -20,5 +21,11 @@ define void @read_bytes(ptr(&const) %read_dst, ptr(%FILE) %stream) {
 ; A non-null caller-supplied result buffer must remain writable.
 define void @resolve(ptr(&const i8) %path, ptr(&const i8) %path_dst) {
 	@realpath(%path, %path_dst)
+	&ret
+}
+
+; A descriptor read also needs a writable destination.
+define void @read_descriptor(ptr(&const) %fd_dst) {
+	@read(0, %fd_dst, 1)
 	&ret
 }

@@ -117,6 +117,8 @@ Keep the `@fgetc` result as `i32` until checking for EOF. Use `@feof` and `@ferr
 
 Stream operations use `ptr(%FILE)`. Importing `@tmpfile` and `@fclose` is enough to pass an inferred stream between them. Select `%FILE` too when writing the type explicitly, or use `ptr(io::%FILE)` with `&import <stdio.h> as io`. A known pointer to another named handle fails the stream argument check. `fopen` borrows its path and mode as `ptr(&const i8)`. `fwrite` reads from `ptr(&const)`. `fread` requires a writable `ptr` destination. These access annotations preserve the C pointer ABI.
 
+For file descriptors, `write` accepts a `ptr(&const)` source and `read` requires a writable `ptr` destination. Both transfer explicit byte counts.
+
 `@fopen` returns `&owned(failure = null) ptr(%FILE)`. Bind the stream on success and consume it once. `@fclose` consumes the stream even if it reports an error. Check its `i32` status separately and never retry with the same handle. The [caller fixture](../tests/native/streams.xlls) returns the status directly and reports acquisition failure on a separate path. `@tmpfile` still requires a manual null check.
 
 Pass `@fgets` a writable byte buffer, a positive `i32` capacity including room for the terminating NUL, and the stream. Keep the capacity within the allocation. Check the result for null before use. A successful call returns a writable pointer to the same buffer, which remains owned by the caller after the stream closes. `@fputs` accepts a read-only NUL-terminated string and leaves newline handling to the caller. For both functions keep the byte range separate from storage used by the stream to satisfy C `restrict`.
