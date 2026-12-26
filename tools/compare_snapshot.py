@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from bindings import ROOT, SOURCE, selected_headers
+from bindings import ROOT, selected_headers
 
 
 REVISION = "90db590a8dc4c9e4901aefcc2077b3e47feba2b3"
@@ -20,7 +20,9 @@ def compare(checkout):
 		return subprocess.check_output(["git", "-C", checkout, *args])
 
 	files = git("ls-tree", "-r", "--name-only", "-z", REVISION, "--", "bindings").decode().split("\0")[:-1]
-	expected = set(files)
+	# The extraction omitted .h from every physical name. Only translate that suffix.
+	targets = {name: Path(name).with_suffix(".h.xlls").as_posix() for name in files}
+	expected = set(targets.values())
 	actual = {p.relative_to(ROOT).as_posix() for p in (ROOT / "bindings").rglob("*") if p.is_file()}
 	if actual != expected:
 		# Include unexpected files even when registration would ignore them.
@@ -28,15 +30,15 @@ def compare(checkout):
 	headers = selected_headers()
 	for name in [*files, "LICENSE-APACHE", "LICENSE-MIT"]:
 		original = git("show", f"{REVISION}:{name}")
-		target = ROOT / name
+		target = ROOT / targets.get(name, name)
 		if target.is_symlink() or target.read_bytes() != original:
 			# Consumer offsets and license texts require byte identity.
 			raise ValueError(f"changed file: {name}")
-		if name in expected:
-			# Recover keys from the reviewed bytes independently of the destination path.
-			ecosystem, key, _ = SOURCE["binding_identity"](original, name)
-			if ecosystem != b"c" or headers.get(key.decode()) != target:
-				raise ValueError(f"changed marker: {name}")
+		if name in targets:
+			# Check modern discovery against the original header layout independently.
+			key = Path(name).relative_to("bindings").with_suffix(".h").as_posix()
+			if headers.get(key) != target:
+				raise ValueError(f"changed header: {name}")
 	print(f"Matched {len(headers)} keys, {len(files)} source files and both licenses at {REVISION}")
 
 

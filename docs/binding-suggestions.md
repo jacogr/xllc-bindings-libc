@@ -22,7 +22,7 @@ one-based fixed parameter position. Unnamed arguments keep their slots.
 `--compare` retains this evidence per target. `--suggest` puts these functions
 in review with no replacement declaration. C types never establish ownership.
 
-The [interface fixture](../tests/fixtures/ownership.xlls) exercises pointer and
+The [interface fixture](../tests/fixtures/ownership.h.xlls) exercises pointer and
 integer failures, unconditional and conditional transfers, a consuming
 reference and opaque streams. The variadic `open` stays raw because this
 nightly requires a fixed declaration for a failure sentinel. These examples
@@ -41,7 +41,7 @@ python3 tools/bindings-audit.py --suggest
 python3 tools/bindings-audit.py --suggest --json
 ```
 
-Run from the repository root. Use `--clang /path/to/clang` or `--binding path/to/string.xlls` to change the host compiler or the standalone pilot binding. With no `--suggest`, the audit continues to print its usual JSON and write `build/bindings-audit/report.json`.
+Run from the repository root. Use `--clang /path/to/clang` or `--binding path/to/string.h.xlls` to change the host compiler or the standalone pilot binding. With no `--suggest`, the audit continues to print its usual JSON and write `build/bindings-audit/report.json`.
 
 Both suggestion commands save `build/bindings-audit/suggestions.json`. The text draft groups missing declarations separately from possible annotation changes to existing declarations. Comments explain withheld candidates and list active skips. Compare the sections separately to avoid declaring a symbol twice. Neither command changes maintained bindings.
 

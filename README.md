@@ -22,7 +22,13 @@ define i32 @main() {
 }
 ```
 
-From this checkout, register the directory explicitly and link against the host libc.
+Pass the `bindings` directory to `-I`. Each filename mirrors the logical header,
+including the `.h` and any subdirectories. For example, `<stdio.h>` uses
+[`stdio.h.xlls`](bindings/stdio.h.xlls) and `<sys/stat.h>` uses
+[`sys/stat.h.xlls`](bindings/sys/stat.h.xlls). Keep the matching `&binding c`
+declarations for compilers that still read them.
+
+From this checkout, build the example and link against the host libc.
 
 ```sh
 "$XLLC" build build/hello.xlls -I "$PWD/bindings" -o build/hello.bc

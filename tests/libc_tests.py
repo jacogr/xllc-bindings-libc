@@ -29,14 +29,6 @@ def binding_args():
 	return ("-I", str(directory))
 
 
-def project_headers():
-	"""Require the native inventory to agree with the independent marker scan."""
-	result = subprocess.run([driver, "inspect", "--bindings", *binding_args(), "--json"],
-		capture_output=True, timeout=15)
-	rows = report(result, 0)["bindings"]
-	return {row["key"]: Path(row["origin"]) for row in rows if row["ecosystem"] == "c"}
-
-
 def unique(pairs):
 	"""Reject duplicate keys at every nesting depth before building a dictionary."""
 	obj = dict(pairs)
@@ -630,12 +622,9 @@ def check_byte_access(driver, env, clang):
 
 
 def native_c_bindings():
-	"""Check both inventories against the compiler ABI and exercise host imports."""
+	"""Check path-derived header imports against independent host ABI evidence."""
 	tools = catalogue
 	headers = tools["inventory"](directory)
-	if not headers or headers != project_headers():
-		# Compare the two discovery implementations before probing any declarations.
-		sys.exit("native_c_bindings: source and native provider inventories differ")
 	select = tools["SOURCE"]["selected_ranges"]
 	env = dict(os.environ)
 	clang = [os.environ.get("CLANG") or str(llvm / "clang")]
@@ -940,13 +929,7 @@ def native_c_bindings():
 				sys.exit(f"native_c_bindings: wrong stream diagnostic {error}")
 			subprocess.run([driver, "build", all_headers, *binding_args(), "-o", work / "all.bc"], env=env, check=True, timeout=30)
 			check_float_constants(clang, abi["FLOAT_VALUES"], work / "all.bc")
-			# A complete directory and the individual registered files must agree.
-			files = [arg for path in headers.values() for arg in ("-I", path)]
-			subprocess.run([driver, "build", all_headers, *files, "-o", work / "files.bc"], env=env, check=True, timeout=30)
-			if (work / "files.bc").read_bytes() != (work / "all.bc").read_bytes():
-				# Every physical function must lower identically with either spelling.
-				sys.exit("native_c_bindings: file and directory binding inventories differ")
-			invalid = work / "invalid/bad.name.xlls"
+			invalid = work / "invalid/bad.name.h.xlls"
 			invalid.parent.mkdir()
 			invalid.touch()
 			try:
@@ -980,10 +963,6 @@ def native_c_bindings():
 			bitcode = work / "probe.bc"
 			app = work / "probe"
 			subprocess.run([driver, "build", probe, *binding_args(), "-o", bitcode], env=env, check=True, timeout=30)
-			subprocess.run([driver, "build", probe, *files, "-o", work / "files.bc"], env=env, check=True, timeout=30)
-			if bitcode.read_bytes() != (work / "files.bc").read_bytes():
-				# Compare the active aliases, layouts and constants before linking.
-				sys.exit("native_c_bindings: file and directory consumer bitcode differs")
 			check_open_calls(abi, clang, bitcode)
 			# Inspect the consumer separately so the address inventory cannot mask folded calls.
 			obj = work / "probe.o"
