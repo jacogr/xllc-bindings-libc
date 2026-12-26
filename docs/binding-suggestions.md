@@ -11,7 +11,7 @@ This [development tool](https://github.com/jacogr/xllc/issues/482) builds on the
 
 ## Authored ownership
 
-Use [nightly 0.0.261225.1848-140175a](https://github.com/jacogr/xllc/releases/tag/nightly-0.0.261225.1848-140175a)
+Use [nightly 0.0.261226.1146-a27e60c](https://github.com/jacogr/xllc/releases/tag/nightly-0.0.261226.1146-a27e60c)
 or later. The audit reads ownership from native `inspect` and compares the
 expanded LLVM declaration with Clang independently. A verified ABI says
 nothing about who must release a resource.

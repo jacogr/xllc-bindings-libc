@@ -7,7 +7,7 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 
 ## Installed libc bindings
 
-The [maintained disk bindings](../bindings) cover the compiler's libc and POSIX dependencies plus the original disk functions. Each header has one self-contained source. The bootstrap and native compiler share these declarations through explicit brace imports. Building the compiler needs neither installed bindings nor system header parsing.
+The [maintained disk bindings](../bindings) cover the compiler's libc and POSIX dependencies plus the original disk functions. Each header has one self-contained source. The compiler resolves `<sys/stat.h>` as `sys/stat.h.xlls` relative to the bindings directory. The bootstrap and native compiler share these declarations through explicit brace imports. Building the compiler needs neither installed bindings nor system header parsing.
 
 | Header | Functions exposed to callers |
 |---|---|

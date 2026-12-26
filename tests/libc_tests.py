@@ -25,7 +25,7 @@ directory = catalogue["ROOT"] / "bindings"
 
 
 def binding_args():
-	"""Pass the complete maintained tree as one explicit registration."""
+	"""Pass the complete maintained tree as one directory root."""
 	return ("-I", str(directory))
 
 

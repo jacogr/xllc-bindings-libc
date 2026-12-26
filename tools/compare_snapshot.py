@@ -25,7 +25,7 @@ def compare(checkout):
 	expected = set(targets.values())
 	actual = {p.relative_to(ROOT).as_posix() for p in (ROOT / "bindings").rglob("*") if p.is_file()}
 	if actual != expected:
-		# Include unexpected files even when registration would ignore them.
+		# Include unexpected files even when directory lookup would ignore them.
 		raise ValueError(f"catalogue path mismatch: {sorted(actual ^ expected)}")
 	headers = selected_headers()
 	for name in [*files, "LICENSE-APACHE", "LICENSE-MIT"]:

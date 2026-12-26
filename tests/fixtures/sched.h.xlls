@@ -1,8 +1,6 @@
 ; Copyright (c) 2026 xllc contributors
 ; SPDX-License-Identifier: MIT OR Apache-2.0
 
-&binding c <sched.h>
-
 ; A zero-argument function outside the reviewed suggestion samples.
 declare i32 @sched_yield()
 

@@ -12,7 +12,7 @@ Pick up one batch when capacity permits. No batch gates publication. The libc B 
 ## Entry points
 
 - After [C9](https://github.com/jacogr/xllc/issues/437), record the baseline and pilot the audit on a small header.
-- After [C12](https://github.com/jacogr/xllc/issues/441), start with strings, conversions, character handling or I/O. Exercise both file and directory registration.
+- After [C12](https://github.com/jacogr/xllc/issues/441), start with strings, conversions, character handling or I/O. Pass the bindings directory with `-I`.
 - After [C14](https://github.com/jacogr/xllc/issues/443), choose the remaining groups by demand. Split large groups into reviewable changes when their ABI requirements are clear.
 
 The numbers suggest an order. Batches can proceed independently once their entry point is reached. The audit tool can grow alongside the declarations.
@@ -412,7 +412,7 @@ The failure sentinel for `open` is `-1`. Descriptor zero is valid.
 The existing [explicit variadic calls](bindings.md#installed-libc-bindings)
 exercise both argument counts. Compiler 140175a rejects an annotated
 variadic declaration with `invalid_owned_result`. Keep `open` and `close`
-unannotated until catalogue registration, ABI verification and an actual
+unannotated until header resolution, ABI verification and an actual
 ownership-aware caller support the variadic interface together. A fixed
 declaration would lose the optional mode argument.
 
@@ -721,8 +721,7 @@ Darwin uses libSystem.
 ## Adding a native probe
 
 Add `bindings/<header>.xlls` or extend an existing file. For example, `sys/stat.h`
-uses `bindings/sys/stat.h.xlls`. Keep the matching `&binding c <sys/stat.h>`
-marker for the current compiler. Run `make abi`.
+uses `bindings/sys/stat.h.xlls`. The path supplies the import name. Run `make abi`.
 For an ordinary C function, the active declaration supplies the public name and the
 expected link symbol. Clang takes its address through the host header and supplies
 the independent symbol and prototype. The test compares these with the expanded
