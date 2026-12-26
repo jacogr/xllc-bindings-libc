@@ -434,15 +434,15 @@ class Suggestions(unittest.TestCase):
 		AUDIT["WORK"].mkdir(parents=True, exist_ok=True)
 		directory = tempfile.TemporaryDirectory(dir=AUDIT["WORK"])
 		self.addCleanup(directory.cleanup)
-		self.strings = Path(directory.name) / "string.xlls"
+		self.strings = Path(directory.name) / "string.h.xlls"
 		self.strings.write_text("declare i64 @strlen(ptr)\ndeclare ptr @memcpy(ptr, ptr, i64)\n"
 			"declare ptr @memmove(ptr, ptr(&const), i64)\n; @skip memset — fixture omission\n")
-		self.streams = Path(directory.name) / "stdio.xlls"
+		self.streams = Path(directory.name) / "stdio.h.xlls"
 		self.streams.write_text("%FILE = type opaque\ndeclare ptr(%FILE) @tmpfile()\ndeclare i32 @fclose(ptr(%FILE))\n")
 
 	def test_ownership(self):
 		"""Compare native prototypes while retaining source-only transfer semantics."""
-		path = Path(__file__).with_name("fixtures") / "ownership.xlls"
+		path = Path(__file__).with_name("fixtures") / "ownership.h.xlls"
 		before = path.read_bytes()
 		contracts = {}
 		_, _, ir = AUDIT["binding"](path, contracts=contracts)

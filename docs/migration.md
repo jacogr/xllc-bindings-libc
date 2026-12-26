@@ -8,13 +8,21 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 The initial import preserves the 32 marked C headers from
 [xllc 90db590](https://github.com/jacogr/xllc/tree/90db590a8dc4c9e4901aefcc2077b3e47feba2b3/bindings).
 The [original commit history](https://github.com/jacogr/xllc/commits/90db590a8dc4c9e4901aefcc2077b3e47feba2b3/bindings/)
-records authorship and review. Paths are unchanged under `bindings/`. The Git tree is
+records authorship and review. The original Git tree under `bindings/` was
 `b277dd07b3c71340521e16de1f98970ddd66638b`. Both repositories carry the same MIT and Apache-2.0 license texts.
 
 At the import revision, run `make compare XLLC_SOURCE=/path/to/xllc` with a compiler
 checkout containing that commit. This compares the complete path set, logical keys,
 source bytes and both licenses against Git objects. Later catalogue changes can diverge
 from this historical snapshot. Regular verification needs only the compiler executable.
+
+The current catalogue appends `.xlls` to the complete header path. For example,
+the original `bindings/sys/stat.xlls` is now `bindings/sys/stat.h.xlls`.
+Directory consumers keep `&import <sys/stat.h>` unchanged. The snapshot
+comparison translates the old filenames and still requires exact source bytes.
+The audit derives keys by stripping only the final `.xlls`. The current compiler
+still reads the matching markers. The native checks import every path-derived
+key through one directory and compare the declarations against host C probes.
 
 ## Test migration
 

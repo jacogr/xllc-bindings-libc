@@ -93,7 +93,7 @@ The Darwin arm64 native probe and glibc 2.36 cross-target probes for Linux arm64
 
 ## B1 strings header
 
-The [`strings.h` catalogue](../bindings/strings.xlls) covers the common callable surface exposed under `-std=c11 -O0 -fno-builtin`. This is a separate header from ISO C `string.h`. It includes `ffs`, `strcasecmp` and `strncasecmp` plus the legacy byte operations and string searches. The selected SDK can define function-like macros for `bcopy` and `bzero`. The C probe takes the addresses and the native test links the underlying functions. No reviewed name was macro-only.
+The [`strings.h` catalogue](../bindings/strings.h.xlls) covers the common callable surface exposed under `-std=c11 -O0 -fno-builtin`. This is a separate header from ISO C `string.h`. It includes `ffs`, `strcasecmp` and `strncasecmp` plus the legacy byte operations and string searches. The selected SDK can define function-like macros for `bcopy` and `bzero`. The C probe takes the addresses and the native test links the underlying functions. No reviewed name was macro-only.
 
 | Target | Clang 22.1.8 evidence | Result |
 |---|---|---|
@@ -129,7 +129,7 @@ The four `stdlib.h` integer conversions with end pointers share the same access 
 
 ### Narrow inttypes.h conversions
 
-The [inttypes.h catalogue](../bindings/inttypes.xlls) covers `strtoimax` and `strtoumax`. Both use the same end-slot protection as the `stdlib.h` conversions. The reviewed scope excludes wide-character conversions, integer arithmetic and formatting macros. A native Darwin consumer passed the suffix of a signed conversion to the unsigned import.
+The [inttypes.h catalogue](../bindings/inttypes.h.xlls) covers `strtoimax` and `strtoumax`. Both use the same end-slot protection as the `stdlib.h` conversions. The reviewed scope excludes wide-character conversions, integer arithmetic and formatting macros. A native Darwin consumer passed the suffix of a signed conversion to the unsigned import.
 
 | Clang 22 C11 profile | C types and symbol evidence |
 |---|---|
@@ -173,7 +173,7 @@ Clang 22 C11 probes confirmed `void *(size_t, size_t)` with 64-bit sizes on each
 
 ### Floating conversions
 
-The [stdlib.h catalogue](../bindings/stdlib.xlls) exposes `atof` as `double(ptr)`, `strtod` as `double(ptr, ptr)` and `strtof` as `float(ptr, ptr)`. The audit checks the scalar return type against Clang independently of its storage width. Both end pointers require the same access checks as the integer conversions. The shared consumer reuses the slot after parsing a signed integer prefix.
+The [stdlib.h catalogue](../bindings/stdlib.h.xlls) exposes `atof` as `double(ptr)`, `strtod` as `double(ptr, ptr)` and `strtof` as `float(ptr, ptr)`. The audit checks the scalar return type against Clang independently of its storage width. Both end pointers require the same access checks as the integer conversions. The shared consumer reuses the slot after parsing a signed integer prefix.
 
 | Clang 22 C11 profile | Evidence for the three imports | Deferred `strtold` result |
 |---|---|---|
@@ -185,7 +185,7 @@ The two Linux return types require more than an OS guard. [Follow-up #8](https:/
 
 ## B3 narrow characters
 
-The [C11 7.4 catalogue](../bindings/ctype.xlls) uses the public function addresses. Taking each address with `&name` bypasses function-like macros. Every reviewed name had a callable symbol with C `int` input and result, so the narrow inventory has no macro-only omissions or redirects.
+The [C11 7.4 catalogue](../bindings/ctype.h.xlls) uses the public function addresses. Taking each address with `&name` bypasses function-like macros. Every reviewed name had a callable symbol with C `int` input and result, so the narrow inventory has no macro-only omissions or redirects.
 
 | S6 native evidence at `2a15149` | Compiler and headers | Result |
 |---|---|---|
@@ -197,7 +197,7 @@ The [S6 counts](binding-suggestions.md#results-at-2a15149) describe proposals be
 
 ## B3 wide characters
 
-The [wide catalogue](../bindings/wctype.xlls) covers C11 7.30. Every function in the reviewed inventory had an addressable public symbol. The macro `WEOF` has the same all-ones `i32` representation on each target. Compare it at that width. The sign of `wint_t` matters when widening a value.
+The [wide catalogue](../bindings/wctype.h.xlls) covers C11 7.30. Every function in the reviewed inventory had an addressable public symbol. The macro `WEOF` has the same all-ones `i32` representation on each target. Compare it at that width. The sign of `wint_t` matters when widening a value.
 
 | Target | Clang 22.1.8 evidence | `wint_t` | `wctype_t` | `wctrans_t` |
 |---|---|---|---|---|
@@ -227,7 +227,7 @@ Update maintained sources, the public catalogue reference and any relevant skip 
 
 ## B4 stream functions
 
-The [S6 native jobs](binding-suggestions.md#results-at-2a15149) identified six common stream drafts. The maintained [stdio.h catalogue](../bindings/stdio.xlls) keeps the stream opaque. Source checks cover the position of each `ptr(%FILE)` because LLVM erases the handle identity. The shared consumer sends its existing value through a temporary stream before printing it.
+The [S6 native jobs](binding-suggestions.md#results-at-2a15149) identified six common stream drafts. The maintained [stdio.h catalogue](../bindings/stdio.h.xlls) keeps the stream opaque. Source checks cover the position of each `ptr(%FILE)` because LLVM erases the handle identity. The shared consumer sends its existing value through a temporary stream before printing it.
 
 | Clang 22 C11 profile | Address and prototype evidence |
 |---|---|
@@ -330,7 +330,7 @@ The same consumer must produce identical disk and embedded bitcode.
 
 ## B6 integer limits
 
-The [limits.h binding](../bindings/limits.xlls) covers C11 integer limits
+The [limits.h binding](../bindings/limits.h.xlls) covers C11 integer limits
 except CHAR_MIN and CHAR_MAX. Darwin arm64 and glibc x86-64 use signed plain
 char, while glibc arm64 uses unsigned plain char. Both names stay deferred
 because `-fsigned-char` and `-funsigned-char` override these defaults.
@@ -343,7 +343,7 @@ XLLC consumer compares the two long long maxima using unsigned ordering.
 
 ## B6 floating limits
 
-The [float.h binding](../bindings/float.xlls) supplies the C11 float and
+The [float.h binding](../bindings/float.h.xlls) supplies the C11 float and
 double bounds, epsilon, radix, evaluation method, precision, exponent limits
 and subnormal support. The integer probe checks the metadata. For real values
 the test compares the type and operand in disassembled XLLC bitcode with
@@ -705,12 +705,14 @@ Darwin uses libSystem.
 
 ## Adding a native probe
 
-Add a marked header under `bindings/` or extend an existing one. Run `make abi`.
+Add `bindings/<header>.xlls` or extend an existing file. For example, `sys/stat.h`
+uses `bindings/sys/stat.h.xlls`. Keep the matching `&binding c <sys/stat.h>`
+marker for the current compiler. Run `make abi`.
 For an ordinary C function, the active declaration supplies the public name and the
 expected link symbol. Clang takes its address through the host header and supplies
 the independent symbol and prototype. The test compares these with the expanded
 module and links every selected function. New ordinary functions need no Python
-signature entry. See the [isolated sched.h example](../tests/fixtures/sched.xlls)
+signature entry. See the [isolated sched.h example](../tests/fixtures/sched.h.xlls)
 and run `python3 -B tests/routine.py` for the addition and negative cases.
 
 New integer constants default to C `int`. Clang checks type, width and value.

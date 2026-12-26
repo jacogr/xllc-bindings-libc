@@ -11,38 +11,38 @@ The [maintained disk bindings](../bindings) cover the compiler's libc and POSIX 
 
 | Header | Functions exposed to callers |
 |---|---|
-| [arpa/inet.h](../bindings/arpa/inet.xlls) | inet_pton, inet_ntop and text buffer capacities |
-| [sys/socket.h](../bindings/sys/socket.xlls) | Socket descriptors, addresses, options, transfers and shutdown |
-| [netdb.h](../bindings/netdb.xlls) | getaddrinfo, freeaddrinfo, getnameinfo, gai_strerror, %Addrinfo and conversion flags and errors |
-| [netinet/in.h](../bindings/netinet/in.xlls) | %SockaddrIn, %SockaddrIn6, IPPROTO_TCP and IPPROTO_UDP |
-| [dlfcn.h](../bindings/dlfcn.xlls) | dlopen, dlsym, dlerror, dlclose, %DlHandle and loader flags |
-| [sys/mman.h](../bindings/sys/mman.xlls) | Memory mapping, page protection, synchronization, locking and advice |
-| [semaphore.h](../bindings/semaphore.xlls) | Named semaphore operations and glibc unnamed semaphores |
-| [pthread.h](../bindings/pthread.xlls) | pthread_create, pthread_join, pthread_detach, pthread_equal, pthread_self and reader-writer locks |
-| [locale.h](../bindings/locale.xlls) | setlocale, localeconv and the six C11 category constants |
-| [ctype.h](../bindings/ctype.xlls) | C11 narrow character predicates and case conversions |
-| [wchar.h](../bindings/wchar.xlls) | Wide character limits, strings, memory, numeric parsing and multibyte conversions |
-| [wctype.h](../bindings/wctype.xlls) | C11 wide character predicates, case conversions, named classes and transformations, plus `&WEOF` |
-| [stdlib.h](../bindings/stdlib.xlls) | malloc, calloc, realloc, aligned_alloc, free, exit, getenv, unsetenv, realpath, mkstemp, mkdtemp, atoi, atol, atoll, strtol, strtoll, strtoul, strtoull, atof, strtod, strtof |
-| [math.h](../bindings/math.xlls) | Scalar trigonometry, hyperbolic functions, powers, logarithms, scaling, rounding, remainders, error and gamma functions, minimum and maximum, fused multiply-add, decomposition and NaN construction |
-| [inttypes.h](../bindings/inttypes.xlls) | strtoimax, strtoumax |
-| [string.h](../bindings/string.xlls) | C11 memory and string functions from §7.24, excluding optional Annex K |
-| [strings.h](../bindings/strings.xlls) | ffs, strcasecmp, strncasecmp and the legacy bcmp, bcopy, bzero, index, rindex |
-| [stdio.h](../bindings/stdio.xlls) | printf, fprintf, snprintf, puts, dprintf, fopen, fread, fwrite, fgets, fputs, fgetc, fputc, feof, clearerr, ferror, fclose, tmpfile, fileno, fseek, ftell, rewind, fflush, rename, scanf, fscanf, sscanf |
-| [unistd.h](../bindings/unistd.xlls) | read, write, getpid, getppid, fork, dup, dup2, close, execvp, _exit, fsync, unlink, readlink, rmdir, link, lseek, access |
-| [dirent.h](../bindings/dirent.xlls) | opendir, fdopendir, dirfd, readdir, rewinddir, telldir, seekdir, closedir |
-| [fcntl.h](../bindings/fcntl.xlls) | open, fcntl, access modes and descriptor flags |
-| [sys/stat.h](../bindings/sys/stat.xlls) | futimens, utimensat |
-| [spawn.h](../bindings/spawn.xlls) | posix_spawn, posix_spawnp, %SpawnAttr and %SpawnFileActions initialization and destruction, addclose, adddup2 |
-| [signal.h](../bindings/signal.xlls) | raise, kill, signal and selected signal numbers |
-| [sys/wait.h](../bindings/sys/wait.xlls) | wait, waitpid, WNOHANG, WUNTRACED, WCONTINUED |
-| [sys/time.h](../bindings/sys/time.xlls) | gettimeofday, getitimer, setitimer, utimes and interval timer identifiers |
-| [time.h](../bindings/time.xlls) | clock, clock_gettime, clock_getres, timespec_get, clock identifiers, time, difftime, gmtime, localtime, gmtime_r, localtime_r, mktime, strftime |
-| [float.h](../bindings/float.xlls) | float and double limits, plus integer metadata for all three precisions |
-| [limits.h](../bindings/limits.xlls) | integer bounds, CHAR_BIT and MB_LEN_MAX |
-| [errno.h](../bindings/errno.xlls) | errno_location and shared error codes |
-| [mach-o/dyld.h](../bindings/mach-o/dyld.xlls) | _NSGetExecutablePath on Darwin |
-| [mach/mach_time.h](../bindings/mach/mach_time.xlls) | mach_absolute_time on Darwin |
+| [arpa/inet.h](../bindings/arpa/inet.h.xlls) | inet_pton, inet_ntop and text buffer capacities |
+| [sys/socket.h](../bindings/sys/socket.h.xlls) | Socket descriptors, addresses, options, transfers and shutdown |
+| [netdb.h](../bindings/netdb.h.xlls) | getaddrinfo, freeaddrinfo, getnameinfo, gai_strerror, %Addrinfo and conversion flags and errors |
+| [netinet/in.h](../bindings/netinet/in.h.xlls) | %SockaddrIn, %SockaddrIn6, IPPROTO_TCP and IPPROTO_UDP |
+| [dlfcn.h](../bindings/dlfcn.h.xlls) | dlopen, dlsym, dlerror, dlclose, %DlHandle and loader flags |
+| [sys/mman.h](../bindings/sys/mman.h.xlls) | Memory mapping, page protection, synchronization, locking and advice |
+| [semaphore.h](../bindings/semaphore.h.xlls) | Named semaphore operations and glibc unnamed semaphores |
+| [pthread.h](../bindings/pthread.h.xlls) | pthread_create, pthread_join, pthread_detach, pthread_equal, pthread_self and reader-writer locks |
+| [locale.h](../bindings/locale.h.xlls) | setlocale, localeconv and the six C11 category constants |
+| [ctype.h](../bindings/ctype.h.xlls) | C11 narrow character predicates and case conversions |
+| [wchar.h](../bindings/wchar.h.xlls) | Wide character limits, strings, memory, numeric parsing and multibyte conversions |
+| [wctype.h](../bindings/wctype.h.xlls) | C11 wide character predicates, case conversions, named classes and transformations, plus `&WEOF` |
+| [stdlib.h](../bindings/stdlib.h.xlls) | malloc, calloc, realloc, aligned_alloc, free, exit, getenv, unsetenv, realpath, mkstemp, mkdtemp, atoi, atol, atoll, strtol, strtoll, strtoul, strtoull, atof, strtod, strtof |
+| [math.h](../bindings/math.h.xlls) | Scalar trigonometry, hyperbolic functions, powers, logarithms, scaling, rounding, remainders, error and gamma functions, minimum and maximum, fused multiply-add, decomposition and NaN construction |
+| [inttypes.h](../bindings/inttypes.h.xlls) | strtoimax, strtoumax |
+| [string.h](../bindings/string.h.xlls) | C11 memory and string functions from §7.24, excluding optional Annex K |
+| [strings.h](../bindings/strings.h.xlls) | ffs, strcasecmp, strncasecmp and the legacy bcmp, bcopy, bzero, index, rindex |
+| [stdio.h](../bindings/stdio.h.xlls) | printf, fprintf, snprintf, puts, dprintf, fopen, fread, fwrite, fgets, fputs, fgetc, fputc, feof, clearerr, ferror, fclose, tmpfile, fileno, fseek, ftell, rewind, fflush, rename, scanf, fscanf, sscanf |
+| [unistd.h](../bindings/unistd.h.xlls) | read, write, getpid, getppid, fork, dup, dup2, close, execvp, _exit, fsync, unlink, readlink, rmdir, link, lseek, access |
+| [dirent.h](../bindings/dirent.h.xlls) | opendir, fdopendir, dirfd, readdir, rewinddir, telldir, seekdir, closedir |
+| [fcntl.h](../bindings/fcntl.h.xlls) | open, fcntl, access modes and descriptor flags |
+| [sys/stat.h](../bindings/sys/stat.h.xlls) | futimens, utimensat |
+| [spawn.h](../bindings/spawn.h.xlls) | posix_spawn, posix_spawnp, %SpawnAttr and %SpawnFileActions initialization and destruction, addclose, adddup2 |
+| [signal.h](../bindings/signal.h.xlls) | raise, kill, signal and selected signal numbers |
+| [sys/wait.h](../bindings/sys/wait.h.xlls) | wait, waitpid, WNOHANG, WUNTRACED, WCONTINUED |
+| [sys/time.h](../bindings/sys/time.h.xlls) | gettimeofday, getitimer, setitimer, utimes and interval timer identifiers |
+| [time.h](../bindings/time.h.xlls) | clock, clock_gettime, clock_getres, timespec_get, clock identifiers, time, difftime, gmtime, localtime, gmtime_r, localtime_r, mktime, strftime |
+| [float.h](../bindings/float.h.xlls) | float and double limits, plus integer metadata for all three precisions |
+| [limits.h](../bindings/limits.h.xlls) | integer bounds, CHAR_BIT and MB_LEN_MAX |
+| [errno.h](../bindings/errno.h.xlls) | errno_location and shared error codes |
+| [mach-o/dyld.h](../bindings/mach-o/dyld.h.xlls) | _NSGetExecutablePath on Darwin |
+| [mach/mach_time.h](../bindings/mach/mach_time.h.xlls) | mach_absolute_time on Darwin |
 
 On Darwin, use `&import <mach/mach_time.h> { @mach_absolute_time }` to [sample uptime ticks](../tests/native/mach_time.xlls). Subtract two unsigned 64-bit samples to measure an interval excluding sleep. The units are hardware ticks. Converting to nanoseconds requires the timebase ratio, which this binding omits. Both glibc Linux targets retain the header key and reject the selective import. For a clock with seconds and nanoseconds, see `@clock_gettime` in `<time.h>`.
 

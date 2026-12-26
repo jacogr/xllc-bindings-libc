@@ -13,8 +13,6 @@ _pairs = {b"(": b")", b"[": b"]", b"<": b">", b"{": b"}"}
 _selection = re.compile(rb'[@%](?:"[^"]*"|[-a-zA-Z_.$][-\w.$]*|[0-9]+)|&[A-Z]\w*(?:::[A-Z]\w*|(?:\.[A-Z]\w*)*)')
 _stem = rb'(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+'
 _header = re.compile(_stem + rb'\.h')
-_web_key = re.compile(_stem + rb'(?:\.h)?')
-_binding = re.compile(rb'&binding[ \t]+([-\w.$]+)[ \t]+<([^>\r\n]+)>(?=[ \t\r]*(?:;|\n|$))')
 PROFILES = (("darwin", "aarch64"), ("linux", "aarch64"), ("linux", "x86_64"))
 _guard = re.compile(rb'&cfg[ \t]*\([ \t]*(os|arch)[ \t]*=[ \t]*"(\w+)"[ \t]*\)[ \t]*')
 
@@ -139,39 +137,6 @@ def identifier(name):
 		if re.fullmatch(rb"[-a-zA-Z_.$][-\w.$]*", raw):
 			return name[0] + raw.decode("ascii")
 	return name
-
-
-def parse_binding(line, path, start, offset=0):
-	"""Validate the same marker grammar for a prefix probe and full source validation."""
-	match = _binding.match(line, start)
-	if not match or not (_web_key if match[1] == b"web" else _header).fullmatch(match[2]):
-		# Include the original byte offset even when reading just one line.
-		raise ValueError(f"{path}: invalid_binding at byte {offset + start}: use &binding c <name.h> or &binding web <web/dom>")
-	if match[1] not in (b"c", b"web"):
-		# An unknown ecosystem cannot silently select C.
-		raise ValueError(f"{path}: unsupported_binding_ecosystem at byte {offset + start}: use c or web")
-	return match[1], match[2], slice(offset + start, offset + match.end())
-
-
-def binding_identity(source, path):
-	"""Return (ecosystem, key, directive slice) or None for an unmarked file."""
-	if b"&binding" not in source:
-		# Ordinary modules need no metadata scan.
-		return None
-	first = True
-	identity = None
-	for token in _atom.finditer(source):
-		# Ignore trivia and keep quoted tokens opaque even in inactive guards.
-		if token[0] == b"\n" or token[0].startswith(b";"):
-			continue
-		# Match the exact directive, leaving longer words alone.
-		if token[0] == b"&binding":
-			# Only the first token of the physical file can introduce metadata.
-			if not first:
-				raise ValueError(f"{path}: misplaced_binding: misplaced or repeated &binding at byte {token.start()}")
-			identity = parse_binding(source, path, token.start())
-		first = False
-	return identity
 
 
 def function_alias(source, first, last, path, aliases):
