@@ -70,6 +70,7 @@ INTEGER_CONSTANTS = {
 		SIGPIPE SIGALRM SIGTERM SIGTTIN SIGTTOU SIGBUS SIGSTOP SIGTSTP SIGCONT SIGCHLD SIGUSR1 SIGUSR2""".split()},
 	"locale.h": {("int", 32): "LC_ALL LC_COLLATE LC_CTYPE LC_MONETARY LC_NUMERIC LC_TIME".split()},
 	"sys/wait.h": {("int", 32): ["WNOHANG", "WUNTRACED", "WCONTINUED"]},
+	"sys/stat.h": {("int", 32): ["S_IFMT", "S_IFDIR", "S_IFREG"]},
 	"dirent.h": {
 		("int", 32): "DT_UNKNOWN DT_DIR DT_REG DT_LNK".split(),
 		("size_t", 64): ["DirentTypeOffset", "DirentNameOffset"],
@@ -130,7 +131,7 @@ WIDE_DEFERRED = """wcstold wcsftime fwide fwprintf fwscanf swprintf swscanf vfwp
 	getwc getwchar putwc putwchar ungetwc""".split()
 
 # These operations require architecture-specific layouts or fixed mode_t attributes.
-STAT_DEFERRED = """stat lstat fstat fstatat chmod fchmod fchmodat mkdir mkdirat
+STAT_DEFERRED = """lstat fstat fstatat chmod fchmod fchmodat mkdir mkdirat
 	mkfifo mkfifoat mknod mknodat umask""".split()
 
 # Defer narrow fixed arguments and configuration requiring flags or additional records.
@@ -169,7 +170,7 @@ REQUIRED = {
 	"wchar.h": WIDE_STRINGS + WIDE_NUMBERS + WIDE_CONVERSIONS,
 	"locale.h": ["setlocale", "localeconv"],
 	"sys/time.h": ["gettimeofday", "getitimer", "setitimer", "utimes"],
-	"sys/stat.h": ["futimens", "utimensat"],
+	"sys/stat.h": ["stat", "futimens", "utimensat"],
 	"time.h": """clock clock_gettime clock_getres timespec_get time difftime
 		gmtime localtime gmtime_r localtime_r mktime strftime""".split(),
 	"dirent.h": "opendir fdopendir dirfd readdir rewinddir telldir seekdir closedir".split(),

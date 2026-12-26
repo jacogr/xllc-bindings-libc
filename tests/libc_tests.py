@@ -535,12 +535,13 @@ def check_binding_annotations(abi, functions):
 	if locale["mode"] != "ordinary" or locale["type"]["spelling"] != "ptr(&const i8)":
 		# A nullable string argument supports queries without changing the locale.
 		sys.exit("native_c_bindings: changed locale name argument")
-	for name, slot, spelling in (("futimens", 1, "ptr(&const)"), ("utimensat", 1, "ptr(&const i8)"),
+	for name, slot, spelling in (("stat", 0, "ptr(&const i8)"), ("stat", 1, "ptr(%Stat)"),
+			("futimens", 1, "ptr(&const)"), ("utimensat", 1, "ptr(&const i8)"),
 			("utimensat", 2, "ptr(&const)")):
-		# Require ordinary read-only pointers so callers can also pass null.
+		# Only the stat output record is writable. Preserve the borrowed inputs.
 		arg = functions[name]["parameters"][slot]
 		if arg["mode"] != "ordinary" or arg["type"]["spelling"] != spelling:
-			sys.exit(f"native_c_bindings: changed timestamp argument for {name} slot {slot}")
+			sys.exit(f"native_c_bindings: changed file metadata argument for {name} slot {slot}")
 	# Distinguish borrowed C strings from opaque buffer inputs and keep the
 	# caller's realpath destination writable. Slot numbers start at one.
 	for name, slot, spelling in (
@@ -577,6 +578,16 @@ def check_binding_annotations(abi, functions):
 		typ = item["return"] if not slot else item["parameters"][slot - 1]["type"]
 		if typ.get("spelling") != "ptr(%FILE)":
 			sys.exit(f"native_c_bindings: lost FILE identity for {name}")
+
+
+def check_stat(driver, env, link, work):
+	"""Check the imported mode field against host C before using the record."""
+	bitcode = work / "stat.bc"
+	app = work / "stat"
+	subprocess.run([driver, "build", "tests/native/stat.xlls", *binding_args(), "-o", bitcode],
+		env=env, check=True, timeout=30)
+	subprocess.run([*link, "-std=c11", "tests/native/stat.c", bitcode, "-o", app], check=True, timeout=30)
+	subprocess.run([app], check=True, timeout=15)
 
 
 def check_stream_ownership(functions, driver, env, link, work):
@@ -910,6 +921,7 @@ def native_c_bindings():
 			check_heap_contracts(functions, env, link, work)
 			check_binding_annotations(abi, functions)
 			check_byte_access(driver, env, clang)
+			check_stat(driver, env, link, work)
 			check_stream_ownership(functions, driver, env, link, work)
 			check_wide_annotations(abi, functions)
 			bad = work / "protected-match.xlls"
