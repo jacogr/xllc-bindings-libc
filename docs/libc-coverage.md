@@ -66,12 +66,12 @@ The [three-host measurement](binding-suggestions.md#results-at-2a15149) supports
 `make abi` checks the [C header types](../tests/native/readonly.c) before
 LLVM erases pointer qualifiers. The [compile-only consumer](../tests/native/readonly.xlls)
 passes protected strings to `strlen`, `strcmp`, `opendir`, `realpath` and
-`fopen`, and protected buffers to `memcpy` and `fwrite`. The catalogue
+`fopen`, and protected buffers to `memcpy`, `fwrite` and `write`. The catalogue
 checker distinguishes `const char *` from `const void *` and preserves the
 stream and directory handle types.
 
 The [negative consumer](../tests/native/readonly_outputs.xlls) must fail
-on each protected destination passed to `memcpy`, `fread` and `realpath`.
+on each protected destination passed to `memcpy`, `fread`, `realpath` and `read`.
 The checker verifies the diagnostic code and the rejected operand for
 each call.
 

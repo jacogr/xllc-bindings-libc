@@ -5,6 +5,7 @@
 &import <stdio.h> { %FILE, @fopen, @fclose, @fwrite, @fread }
 &import <stdlib.h> { @realpath }
 &import <string.h> { @memcpy, @strcmp, @strlen }
+&import <unistd.h> { @write, @read }
 
 ; Compile only. Exercise protected string and buffer arguments independently
 ; of the writable destination and the mutable stream.
@@ -22,5 +23,9 @@ define void @inputs(ptr(&const i8) %path, ptr(&const i8) %mode, ptr(&const) %src
 	@memcpy(%dst, %path, 1)
 	@fwrite(%path, 1, 1, %stream)
 	@fread(%dst, 1, 1, %stream)
+	; Descriptor writes accept either source form. Reads need writable storage.
+	@write(1, %src, 1)
+	@write(1, %path, 1)
+	@read(0, %dst, 1)
 	&ret
 }
