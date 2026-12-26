@@ -1,8 +1,6 @@
 ; Copyright (c) 2026 xllc contributors
 ; SPDX-License-Identifier: MIT OR Apache-2.0
 
-&binding c <time.h>
-
 ; Both fields are signed long. The fractional field counts nanoseconds.
 %Timespec = &struct { tv_sec: i64, tv_nsec: i64 }
 

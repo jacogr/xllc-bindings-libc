@@ -33,7 +33,7 @@ class RoutineProbes(unittest.TestCase):
 		self.assertEqual(headers["sys/sample.h"], source)
 
 	def test_missing_header_suffix(self):
-		"""A legacy filename cannot obtain its missing .h from a marker."""
+		"""Reject filenames that omit the header suffix .h."""
 		self.header.rename(self.root / "sched.xlls")
 		with self.assertRaisesRegex(ValueError, "invalid binding path"):
 			libc_tests.catalogue["inventory"](self.root)

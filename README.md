@@ -25,8 +25,8 @@ define i32 @main() {
 Pass the `bindings` directory to `-I`. Each filename mirrors the logical header,
 including the `.h` and any subdirectories. For example, `<stdio.h>` uses
 [`stdio.h.xlls`](bindings/stdio.h.xlls) and `<sys/stat.h>` uses
-[`sys/stat.h.xlls`](bindings/sys/stat.h.xlls). Keep the matching `&binding c`
-declarations for compilers that still read them.
+[`sys/stat.h.xlls`](bindings/sys/stat.h.xlls). Use nightly `0.0.261226.1146-a27e60c`
+or later so the compiler resolves headers from these paths alone.
 
 From this checkout, build the example and link against the host libc.
 
@@ -42,8 +42,6 @@ From another project, pass the absolute path to this repository's `bindings` dir
 ## Verify the catalogue
 
 Run `make test` with Python 3, Make, the host C headers, Clang, llvm-nm and xllc.
-The [ownership checks](docs/binding-suggestions.md#authored-ownership) require
-nightly `0.0.261225.1848-140175a` or later for external failure sentinels.
 The [workflow](.github/workflows/ci.yml) reads the [latest verified xllc version](https://github.com/jacogr/xllc/releases/download/nightly/version.txt)
 once per run. Darwin arm64 (LLVM 22) and glibc Linux arm64 and x86-64 (LLVM 21)
 verify the archive checksum and compiler version before testing this checkout.
