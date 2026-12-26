@@ -3,6 +3,34 @@
 
 &binding c <sys/stat.h>
 
+; Follow the final symlink. Read mode only after a zero return.
+; Reserved storage gives each verified profile its native stride and alignment.
+&cfg(os = "darwin") {
+	&cfg(arch = "aarch64") {
+		%Stat = &struct { reserved: i32, mode: i16, tail: [17 x i64] }
+		declare i32 @stat(ptr(&const i8), ptr(%Stat))
+		&const S_IFMT = 61440
+		&const S_IFDIR = 16384
+		&const S_IFREG = 32768
+	}
+}
+&cfg(os = "linux") {
+	&cfg(arch = "aarch64") {
+		%Stat = &struct { reserved: [2 x i64], mode: i32, tail: [13 x i64] }
+		declare i32 @stat(ptr(&const i8), ptr(%Stat))
+		&const S_IFMT = 61440
+		&const S_IFDIR = 16384
+		&const S_IFREG = 32768
+	}
+	&cfg(arch = "x86_64") {
+		%Stat = &struct { reserved: [3 x i64], mode: i32, tail: [14 x i64] }
+		declare i32 @stat(ptr(&const i8), ptr(%Stat))
+		&const S_IFMT = 61440
+		&const S_IFDIR = 16384
+		&const S_IFREG = 32768
+	}
+}
+
 ; Pass null or borrow [2 x %Timespec] from <time.h>.
 ; Access time comes first. The opaque pointer cannot check element type or count.
 
@@ -11,10 +39,9 @@ declare i32 @futimens(i32, ptr(&const))
 ; Resolve a relative path against the directory descriptor. Borrow the pair or pass null.
 declare i32 @utimensat(i32, ptr(&const i8), ptr(&const), i32)
 
-; @skip stat — struct stat sizes and field offsets differ between Linux architectures.
-; @skip lstat — symlink metadata requires the target-specific struct stat layout.
-; @skip fstat — descriptor metadata requires the target-specific struct stat layout.
-; @skip fstatat — relative lookup still requires target-specific struct stat storage.
+; @skip lstat — final symlink metadata is outside the path classification interface.
+; @skip fstat — descriptor metadata requires a separate binding review.
+; @skip fstatat — directory-relative lookup and flags require a separate binding review.
 
 ; @skip chmod — Darwin mode_t requires a fixed zeroext i16 argument.
 ; @skip fchmod — Darwin mode_t requires a fixed zeroext i16 argument.

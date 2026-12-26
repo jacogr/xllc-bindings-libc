@@ -32,7 +32,7 @@ The [maintained disk bindings](../bindings) cover the compiler's libc and POSIX 
 | [unistd.h](../bindings/unistd.h.xlls) | read, write, getpid, getppid, fork, dup, dup2, close, execvp, _exit, fsync, unlink, readlink, rmdir, link, lseek, access |
 | [dirent.h](../bindings/dirent.h.xlls) | opendir, fdopendir, dirfd, readdir, rewinddir, telldir, seekdir, closedir |
 | [fcntl.h](../bindings/fcntl.h.xlls) | open, fcntl, access modes and descriptor flags |
-| [sys/stat.h](../bindings/sys/stat.h.xlls) | futimens, utimensat |
+| [sys/stat.h](../bindings/sys/stat.h.xlls) | stat, %Stat.mode, S_IFMT, S_IFDIR, S_IFREG, futimens, utimensat |
 | [spawn.h](../bindings/spawn.h.xlls) | posix_spawn, posix_spawnp, %SpawnAttr and %SpawnFileActions initialization and destruction, addclose, adddup2 |
 | [signal.h](../bindings/signal.h.xlls) | raise, kill, signal and selected signal numbers |
 | [sys/wait.h](../bindings/sys/wait.h.xlls) | wait, waitpid, WNOHANG, WUNTRACED, WCONTINUED |
@@ -442,6 +442,20 @@ closing. Never free the entry or assume that a full record is readable.
 
 Pass a position from `@telldir` unchanged to `@seekdir` on the same stream.
 Discard saved positions after `@rewinddir`.
+
+### File kinds
+
+Import `%Stat`, `@stat`, `&S_IFMT`, `&S_IFDIR` and `&S_IFREG` from
+`<sys/stat.h>`. Call `@stat(%path, &addr(~info))` with a terminated path
+and writable `%Stat` storage. It follows the final symlink and needs search
+permission on the parent directories. It can classify a path without listing
+its parent or opening the target.
+
+Only read `~info/mode` after a zero return. Zero-extend this unsigned field
+from i16 on Darwin arm64 or i32 on Linux arm64 and x86-64. Mask it with
+`&S_IFMT` before comparing with `&S_IFDIR` or `&S_IFREG`. Other file kinds
+can match neither constant. The remaining storage is reserved for libc.
+See the [native caller](../tests/native/stat.xlls).
 
 ### File timestamps
 

@@ -475,10 +475,25 @@ Darwin arm64 uses size 1048, alignment 8 and offsets 20 and 21 for `d_type`
 and `d_name`. Both glibc targets use size 280, alignment 8 and offsets 18
 and 19. The binding keeps the original opaque stream and byte pointer.
 
-### File timestamps
+### File status and timestamps
 
-Run `python3 tools/bindings-audit.py --header sys/stat.h` to check the two
-timestamp functions and fourteen deferrals. The C probe checks the const
+Run `python3 tools/bindings-audit.py --header sys/stat.h` to check `stat`,
+the two timestamp functions and thirteen deferrals. The
+[native caller](../tests/native/stat.xlls) compares its record and field
+layout with [host C](../tests/native/stat.c) before calling `stat`.
+
+| Host | Record bytes | Alignment | Mode offset | Mode bytes |
+|---|---:|---:|---:|---:|
+| Darwin arm64 | 144 | 8 | 4 | 2 |
+| Linux arm64 | 128 | 8 | 16 | 4 |
+| Linux x86-64 | 144 | 8 | 24 | 4 |
+
+The C prototype check preserves the read-only path and writable output.
+The address probe compares the linked symbol and lowered signature. The
+integer probes compare `S_IFMT`, `S_IFDIR` and `S_IFREG` with the host
+macros. The caller checks the directory and regular file cases separately.
+
+For the timestamp functions the C probe checks the const
 pointers before LLVM erases their pointee types. The native test checks the
 size and alignment of a pair of `%Timespec` records against C. The consumer
 passes distinct access and modification times to `utimensat` so a swapped
@@ -487,7 +502,7 @@ preserve the nullable read-only timestamp pointer for `futimens` without
 setting the file times to the current time.
 
 The [stat layout review](https://github.com/jacogr/xllc-bindings-libc/issues/10) tracks
-different Linux record sizes and field offsets. The
+the remaining fields and related interfaces. The
 [fixed argument review](https://github.com/jacogr/xllc/issues/632) tracks
 Darwin's `i16 zeroext` mode arguments and the `umask` return attribute.
 The variadic creation mode used by `open` has different promotion rules.
