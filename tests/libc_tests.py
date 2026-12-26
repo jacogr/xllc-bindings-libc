@@ -646,8 +646,9 @@ def native_c_bindings():
 		# Audit every supported selection, then compile only for this machine.
 		exports = {("errno.h", "@__error" if host == "darwin" else "@__errno_location"): "@errno_location"}
 		if host == "linux":
-			# The scanner redirect must remain public under its standard name.
-			exports["stdio.h", "@__isoc99_sscanf"] = "@sscanf"
+			# All glibc scanner redirects must preserve their portable names.
+			for scanner in ("scanf", "fscanf", "sscanf"):
+				exports["stdio.h", "@__isoc99_" + scanner] = "@" + scanner
 		origins = {}
 		reviewed = {key: {} for key in headers}
 		omissions = {("errno.h", "errno"), ("limits.h", "CHAR_MIN"), ("limits.h", "CHAR_MAX")} | {("sys/wait.h", name)
@@ -678,6 +679,7 @@ def native_c_bindings():
 			omissions.update(linux_only)
 		omissions.update(("fcntl.h", name) for name in abi["fcntl_omissions"](host))
 		requests = []
+		alias_refs = {}
 		# Only Darwin includes the descriptor path command.
 		flags = abi["FCNTL_FLAGS"] + (["F_GETPATH"] if host == "darwin" else [])
 		# Explicit types preserve non-int constants and missing-name diagnostics.
@@ -700,7 +702,7 @@ def native_c_bindings():
 				if not match or (key, match[1]) in skips:
 					sys.exit(f"native_c_bindings: invalid {key} omission {reason!r}")
 				skips.add((key, match[1]))
-			aliases = dict(re.findall(r"&export (@\w+) as (@\w+)", body))
+			aliases = {target: alias for alias, target in re.findall(r"^\s*(@\w+)\s*=\s*&alias\s+(@\w+)", body, re.M)}
 			for physical, public in aliases.items():
 				# Keep exceptional redirects fixed. Other public names are checked by Clang.
 				if (key, physical) in exports and exports.pop((key, physical)) != public:
@@ -755,6 +757,10 @@ def native_c_bindings():
 				reviewed[key][public] = name
 				origins[line] = source.resolve()
 				requests.append(f"@ref{len(requests)} = constant ptr h{index}::@{public}")
+				if name in aliases:
+					# Both source names must lower to the same physical address.
+					alias_refs[name] = len(requests) - 1
+					requests.append(f"@ref{len(requests)} = constant ptr h{index}::{name}")
 		if exports:
 			# The physical functions may still link after losing their public aliases.
 			sys.exit(f"native_c_bindings: missing {host} aliases {exports}")
@@ -865,6 +871,14 @@ def native_c_bindings():
 			if host == "darwin":
 				# Darwin declares mkdtemp in unistd.h outside the POSIX realpath profile.
 				reviewed["unistd.h"]["mkdtemp"] = reviewed["stdlib.h"].pop("mkdtemp")
+			for physical, first in alias_refs.items():
+				# Check both operands independently of Clang's public ABI evidence.
+				for slot in (first, first + 1):
+					if f"@ref{slot} = constant ptr {physical}" not in expanded.splitlines():
+						sys.exit(f"native_c_bindings: wrong alias address for {physical}")
+				if len(re.findall(rf"^declare .* {physical}\(", expanded, re.M)) != 1:
+					# Neither spelling may generate another declaration or a wrapper.
+					sys.exit(f"native_c_bindings: expected one declaration of {physical}")
 			check_binding_abi(abi, clang, reviewed, expanded)
 			check_integer_constants(abi, clang, constants, expanded)
 			check_socket_layouts(abi, driver, env, clang, work, host)

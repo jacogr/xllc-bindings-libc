@@ -101,7 +101,7 @@
 
 	; Borrow the calling thread's Darwin errno slot.
 	declare ptr(i32) @__error()
-	&export @__error as @errno_location
+	@errno_location = &alias @__error
 }
 &cfg(os = "linux") {
 	; Error numbers specific to the linux profile.
@@ -164,5 +164,5 @@
 
 	; Borrow the calling thread's glibc errno slot.
 	declare ptr(i32) @__errno_location()
-	&export @__errno_location as @errno_location
+	@errno_location = &alias @__errno_location
 }
