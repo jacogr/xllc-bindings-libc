@@ -5,6 +5,9 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 
 # xllc-bindings-libc
 
+> The C and POSIX bindings have moved to [jacogr/xllc-bindings](https://github.com/jacogr/xllc-bindings/blob/master/docs/libc/README.md).
+> Use that repository for new work and issue reports. The instructions below apply to existing checkouts of this repository.
+
 This catalogue exposes 32 C and POSIX headers to [xllc](https://github.com/jacogr/xllc).
 See the [header reference](docs/bindings.md) and [coverage records](docs/libc-coverage.md)
 for supported functions, constants and host differences.
